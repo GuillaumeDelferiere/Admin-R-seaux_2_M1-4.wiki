@@ -28,6 +28,8 @@ Retrouvez les informations suivantes sur le container lancé précédemment :
 6. Si vous avez installer Docker Desktop, pouvez-vous retrouver ces mêmes informations dans l'interface graphique? 
 - **Oui**
 
+<img width="1429" alt="screen container docker desktop" src="https://github.com/user-attachments/assets/80e47ad7-bdb6-45a5-b1b2-cb968b3a9a3e" />
+
 ### 1.3. Les images 
 
 1. Quelles informations voyez-vous?  Quel est le lien avec ce que vous avez observé auparavant? 
@@ -39,6 +41,10 @@ Je reçois différentes informations :
 - Size : taille de l'image
 2. Comparez l'output de cette commande avec la vue correspondante de l'interface graphique.  
 🔴 mettre le screenshot 🔴 
+
+<img width="1433" alt="Screen image docker desktop" src="https://github.com/user-attachments/assets/d09f90a0-7e77-48ae-a1db-4bce36c17cfc" />
+
+
 3. Essayez de trouver la commande qui vous permettra de supprimer cette image.  C'est une bonne idée de ne pas conserver les images non utilisées sur votre système de fichiers : même avec la mutualisation de couches, elles prennent de l'espace sur le disque! 
 - **docker rmi nom_image**
 - **docker rmi id_image**
@@ -72,7 +78,17 @@ Je reçois différentes informations :
 
 - Qu'avez-vous observé au niveau des "ports" ?  Expliquez et illustrez votre réponse avec des screenshots. 
 - Quand je lance la commande **docker run --name=mon-serveur-web nginx**, je peux voir que le port n'est pas ouvert.
+
+<img width="1416" alt="screen port pas fonctionnel serveur web" src="https://github.com/user-attachments/assets/93a0ee4f-724d-4fe9-8012-0759d425c285" />
+
 - Je lance donc la commande **docker run -p80:80 --name=mon-server-web nginx**. Quand je fais la commande **docker container ls**, je peux maintenant accéder au port 80 par localhost:80
+
+<img width="1418" alt="Screen pour les ports " src="https://github.com/user-attachments/assets/bcba4500-f799-4776-a4e1-17713912fc2b" />
+
+<img width="1409" alt="nginx via port 80 dans le navigateur" src="https://github.com/user-attachments/assets/524bcee7-8b0a-4e6d-a75e-cdc96d30a04c" />
+
+<img width="1438" alt="screen changement fichier index html" src="https://github.com/user-attachments/assets/6db300c8-e032-4b92-a097-6e2ce6f37c88" />
+
 
 
 🔴 Mettre le screen 🔴 
@@ -81,6 +97,10 @@ Je reçois différentes informations :
 ## 3. Construire des images
 
 ### 3.1. Figer un container 
+
+<img width="875" alt="figer un container" src="https://github.com/user-attachments/assets/34e1c1d7-f2f5-4318-87ea-3a89ad847284" />
+
+<img width="1420" alt="figer un container docker desktop" src="https://github.com/user-attachments/assets/0049b346-4da7-4751-a252-d0662873f74a" />
 
 
 ### 3.2. Créer une image sur base d'un Dockerfile
