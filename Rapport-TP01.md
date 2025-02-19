@@ -15,20 +15,33 @@ Suite à l'exécution de la commande **docker run hello-world**, la machine a ch
 
 🔴 mettre un screenshot 🔴 
 Retrouvez les informations suivantes sur le container lancé précédemment : 
-1. Quel est son identifiant ? **26aa4df3e93b**
-2. Quel est son nom ? **reverent_tu**
-3. Quel est son état ? **Exited**
-4. Quel est le nom de son image?  Avez-vous vu au point 1.1. d''où cette image provenait?  **hello-world**
+1. Quel est son identifiant ? 
+- **26aa4df3e93b**
+2. Quel est son nom ? 
+- **reverent_tu**
+3. Quel est son état ? 
+- **Exited**
+4. Quel est le nom de son image?  Avez-vous vu au point 1.1. d''où cette image provenait?  
+- **hello-world**
 5. Quelle commande le container a-t-il exécuté? 
-**"/hello"**
+- **"/hello"**
 6. Si vous avez installer Docker Desktop, pouvez-vous retrouver ces mêmes informations dans l'interface graphique? 
-**Oui**
+- **Oui**
 
 ### 1.3. Les images 
 
 1. Quelles informations voyez-vous?  Quel est le lien avec ce que vous avez observé auparavant? 
+Je reçois différentes informations : 
+- Repository : nom de l'image
+- TAG : information de la version
+- Image ID : un ID unique par image
+- Created : date de la création de l'image (création au niveau du repo, pas de l'image)
+- Size : taille de l'image
 2. Comparez l'output de cette commande avec la vue correspondante de l'interface graphique.  
+🔴 mettre le screenshot 🔴 
 3. Essayez de trouver la commande qui vous permettra de supprimer cette image.  C'est une bonne idée de ne pas conserver les images non utilisées sur votre système de fichiers : même avec la mutualisation de couches, elles prennent de l'espace sur le disque! 
+- **docker rmi nom_image**
+- **docker rmi id_image**
 
 ## 2. Utiliser un container
 
@@ -58,6 +71,11 @@ Retrouvez les informations suivantes sur le container lancé précédemment :
 
 
 - Qu'avez-vous observé au niveau des "ports" ?  Expliquez et illustrez votre réponse avec des screenshots. 
+- Quand je lance la commande **docker run --name=mon-serveur-web nginx**, je peux voir que le port n'est pas ouvert.
+- Je lance donc la commande **docker run -p80:80 --name=mon-server-web nginx**. Quand je fais la commande **docker container ls**, je peux maintenant accéder au port 80 par localhost:80
+
+
+🔴 Mettre le screen 🔴 
 
 
 ## 3. Construire des images
