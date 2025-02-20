@@ -2,7 +2,7 @@
 ***
 
 
-Noms des auteurs :  ....................................
+Noms des auteurs :  Delferiere Guillaume - Jones Cian
 Date de réalisation : ....................................
 ## 
 ## 1. Mise en oeuvre de la procédure de sécurisation proposée par OVH
