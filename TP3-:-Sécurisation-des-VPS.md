@@ -1,6 +1,4 @@
 
-***
-
 
 Noms des auteurs :  Delferiere Guillaume - Jones Cian
 
