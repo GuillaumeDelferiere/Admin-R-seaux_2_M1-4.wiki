@@ -8,9 +8,13 @@ Date de réalisation : 20 Fevrier 2025
 
 - [X] Mettre à jour le système d'exploitation
 * La mise à jour de la liste des paquets :
-`sudo apt update`
+```
+sudo apt update
+```
 * La mise à jour des paquets à proprement parler :
-`sudo apt upgrade`
+```
+sudo apt upgrade
+```
 
 - [X] Modifier le port d'écoute SSH par défaut.  
 ```
@@ -18,12 +22,19 @@ sudo nano /etc/ssh/sshd_config
 ```
 
 ```
-#Port 49152
+Port 49152
 #AddressFamily any
 #ListenAddress 0.0.0.0
 ```
 
 - [ ] Créer un utilisateur avec des droits restreints
+```
+sudo adduser nouvel_utilisateur
+```
+
+```
+sudo usermod -aG docker nouvel_utilisateur
+```
 - [ ] Désactiver l'accès SSH de l'utilisateur ```root```
 - [ ] Configurer le pare-feu : Indiquez les règles choisies (et mettez les à jour au fur et à mesure du semestre)
 - [ ] Installer Fail2ban et le configurer pour éviter les attaques brute-force sur SSH.  Indiquez les règles choisies (et mettez les à jour au fur et à mesure du semestre)
