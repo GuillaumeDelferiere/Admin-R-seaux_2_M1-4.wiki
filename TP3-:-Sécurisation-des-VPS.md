@@ -6,17 +6,23 @@ Date de réalisation : 20 Fevrier 2025
 ## 
 ## 1. Mise en oeuvre de la procédure de sécurisation proposée par OVH
 
-Dans la TODO list ci-dessous, merci d'indiquer ce qui est réalisé et de documenter les commandes que vous avez utilisées (NOTE : Attention à ne pas mettre d'informations sensibles tel que des mots de passe si votre Wiki est accessible publiquement!.  
-
-Indiquez également soigneusement, pour chaque point, comment vous avez **validé** son implémentation. 
-
 - [X] Mettre à jour le système d'exploitation
 * La mise à jour de la liste des paquets :
 `sudo apt update`
 * La mise à jour des paquets à proprement parler :
 `sudo apt upgrade`
 
-- [ ] Modifier le port d'écoute SSH par défaut.  
+- [X] Modifier le port d'écoute SSH par défaut.  
+```
+sudo nano /etc/ssh/sshd_config
+```
+
+```
+#Port 49152
+#AddressFamily any
+#ListenAddress 0.0.0.0
+```
+
 - [ ] Créer un utilisateur avec des droits restreints
 - [ ] Désactiver l'accès SSH de l'utilisateur ```root```
 - [ ] Configurer le pare-feu : Indiquez les règles choisies (et mettez les à jour au fur et à mesure du semestre)
