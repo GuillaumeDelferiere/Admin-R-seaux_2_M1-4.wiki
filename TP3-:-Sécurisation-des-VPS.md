@@ -10,7 +10,12 @@ Dans la TODO list ci-dessous, merci d'indiquer ce qui est réalisé et de docume
 
 Indiquez également soigneusement, pour chaque point, comment vous avez **validé** son implémentation. 
 
-- [ ] Mettre à jour le système d'exploitation
+- [X] Mettre à jour le système d'exploitation
+* La mise à jour de la liste des paquets :
+`sudo apt update`
+* La mise à jour des paquets à proprement parler :
+`sudo apt upgrade`
+
 - [ ] Modifier le port d'écoute SSH par défaut.  
 - [ ] Créer un utilisateur avec des droits restreints
 - [ ] Désactiver l'accès SSH de l'utilisateur ```root```
