@@ -27,7 +27,7 @@ Port 49152
 #ListenAddress 0.0.0.0
 ```
 
-- [ ] Créer un utilisateur avec des droits restreints
+- [X] Créer un utilisateur avec des droits restreints
 ```
 sudo adduser nouvel_utilisateur
 ```
@@ -35,8 +35,38 @@ sudo adduser nouvel_utilisateur
 ```
 sudo usermod -aG docker nouvel_utilisateur
 ```
-- [ ] Désactiver l'accès SSH de l'utilisateur ```root```
-- [ ] Configurer le pare-feu : Indiquez les règles choisies (et mettez les à jour au fur et à mesure du semestre)
+
+- [X] Désactiver l'accès SSH de l'utilisateur ```root```
+```
+sudo nano /etc/ssh/sshd_config
+```
+
+```
+PermitRootLogin no
+```
+
+```
+sudo systemctl restart sshd
+```
+
+- [X] Configurer le pare-feu : Indiquez les règles choisies (et mettez les à jour au fur et à mesure du semestre)
+
+```
+sudo apt-get install ufw
+```
+
+```
+sudo ufw allow 49152/tcp
+```
+
+```
+sudo ufw allow 53/tcp
+sudo ufw allow 53/udp
+```
+
+```
+sudo ufw enable
+```
 - [ ] Installer Fail2ban et le configurer pour éviter les attaques brute-force sur SSH.  Indiquez les règles choisies (et mettez les à jour au fur et à mesure du semestre)
 
 
