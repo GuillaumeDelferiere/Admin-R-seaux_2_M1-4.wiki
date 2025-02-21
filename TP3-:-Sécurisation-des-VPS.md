@@ -87,5 +87,6 @@ sudo service fail2ban restart
 
 Indiquez si cette étape est mise en place, et documentez vos commandes.  
 ## 3.  Prise en main du VPS
+Voici l'url du site deployer
 
-Indiquez sur quel VPS un site web a été déployé. 
+[Website](http://54.36.182.29)
