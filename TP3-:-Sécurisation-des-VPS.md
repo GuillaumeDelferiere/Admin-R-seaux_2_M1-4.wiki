@@ -87,6 +87,52 @@ sudo service fail2ban restart
 
 Indiquez si cette étape est mise en place, et documentez vos commandes.  
 ## 3.  Prise en main du VPS
-Voici l'url du site deployer
+
+* Creation du fichier html
+```
+mkdir ~/mon-site-web
+```
+```
+nano index.html
+```
+```html
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Mon Site Web</title>
+</head>
+<body>
+    <h1>Bienvenue sur mon site web !</h1>
+    <p>Ce site est hébergé dans un conteneur Docker.</p>
+</body>
+</html>
+```
+
+* Creation du fichier Dockerfile
+```bash
+cd ~/mon-site-web
+nano Dockerfile
+```
+```
+FROM nginx:alpine
+COPY index.html /usr/share/nginx/html/index.html
+EXPOSE 80
+```
+
+* Contruction de l'image docker
+```bash
+docker build -t mon-site-web .
+```
+
+* Start le container
+```bash
+docker run -d -p 80:80 --name mon-site-web-container mon-site-web
+```
+
+* Ouvrir le port 80 dans le pare-feu
+```bash
+sudo ufw allow 80/tcp
+sudo ufw status verbose
+```
 
 [Website](http://54.36.182.29)
