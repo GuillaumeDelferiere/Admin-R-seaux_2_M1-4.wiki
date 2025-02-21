@@ -67,7 +67,20 @@ sudo ufw allow 53/udp
 ```
 sudo ufw enable
 ```
-- [ ] Installer Fail2ban et le configurer pour éviter les attaques brute-force sur SSH.  Indiquez les règles choisies (et mettez les à jour au fur et à mesure du semestre)
+- [X] Installer Fail2ban et le configurer pour éviter les attaques brute-force sur SSH.  Indiquez les règles choisies (et mettez les à jour au fur et à mesure du semestre)
+
+```
+sudo apt install fail2ban
+```
+
+```
+sudo cp /etc/fail2ban/jail.conf /etc/fail2ban/jail.local
+```
+
+```
+sudo systemctl restart fail2ban
+sudo service fail2ban restart
+```
 
 
 ## 2. Mise en place de l'authentification SSH par clé
