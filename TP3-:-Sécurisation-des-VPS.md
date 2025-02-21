@@ -135,4 +135,15 @@ sudo ufw allow 80/tcp
 sudo ufw status verbose
 ```
 
+* Gestion du conteneur
+```bash
+docker stop mon-site-web-container
+
+docker start mon-site-web-container
+
+docker rm -f mon-site-web-container
+
+docker rmi mon-site-web
+```
+
 [Website](http://54.36.182.29)
