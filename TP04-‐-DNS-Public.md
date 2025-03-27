@@ -171,6 +171,11 @@ Les résultats de ces dig ont renvoyés les réponses attendues
 ## 1.3. Délégation de la zone
 
 - Indiquez ici les deux Resource Records à transférer à la zone parente
+
+`m1-4    IN  NS ns.m1-4.ephec-ti.be`
+
+`ns.m1-4 IN  A  54.36.181.86`
+
 - Montrez via des screenshots que la délégation fonctionne.  
 
 ## 1.4. Validation du serveur autoritaire
