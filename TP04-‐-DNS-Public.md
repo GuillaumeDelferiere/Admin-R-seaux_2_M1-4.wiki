@@ -2,7 +2,7 @@
 
 
 Noms des auteurs :  Delferiere Guillaume, Jones Cian
-Date de réalisation : ....................................
+Date de réalisation : 
 
 # 1. Installation et configuration de Bind en tant que serveur autoritaire sur un VPS
 
@@ -14,169 +14,93 @@ Pour pouvoir disposer d'un DNS public, il faut avant tout disposer d'un **nom de
 **Organisation du VPS**
 
 Quelle sera votre hiérarchie de répertoires?  
-
-    .
-    ├── services
-    │   ├── bind
-    │   │   └── named.conf
-    │   │   └── m1-4.zone
-    │   └── compose.yaml
-    │   └── Dockerfile
-
-Chaque sous-dossier de services nous servira à contenir les fichiers de configuration pour construire le conteneur correspondant
+Nous disposons d'un dossier `services` dans le home directory de l'utilisateur `debian`. Chaque sous-dossier de services sera destiné à contenir les fichiers de configurations employés pour construire le conteneur correspondant. 
 
 **Votre repository Github et son Wiki**
 
-Quelle structure allez-vous donner au repository et au wiki ?  
+Quelle structure allez-vous donner au repository et au wiki ? 
+ 
+Le repository contient une arborescence similaire à celle du VPS, avec un dossier pour chaque service. Le wiki contiendra une page par TP.
 
 **Méthode de configuration**
 
 Quelle procédure de gestion des configurations votre groupe a-t'il choisi ? 
-Nous avons décidé d'employer un Bind Mount qui reliera le dossier `./services/bind` du VPS au dossier `/etc/bind` du conteneur.
+Nous avons décidé d'employer un Bind Mount, reliant le dossier ./services/bind du VPS au dossier /etc/bind du conteneur.
 
 ### Nom de domaine 
-
 `m1-4.ephec-ti.be`
+
+/ 
 ## 1.2. Mise en place du serveur autoritaire
+Lors du lancement du container, nous pouvons observer l'erreur suivante :  
+`Error response from daemon: driver failed programming external connectivity on endpoint bind (986bd7998844cae8cdb21b932aeb72b18e00c300565d2ee569c27d26a9973538): failed to bind host port for 0.0.0.0:53:172.18.0.2:53/tcp: address already in use`  
+
+Cette erreur provient du fait qu'un service est déjà à l'écoute sur le port 53 (`systemd-resolved`). Il nous suffit donc d'arrêter le service et de le désactiver.  
+`sudo systemctl disable systemd-resolved.service
+sudo systemctl stop systemd-resolved.service`
 
 ### 1.2.1 Premier test du container
 
-Quand on lance le conteneur, on obtient l'erreur suivante : 
-
-    Error response from daemon: driver failed programming external connectivity on endpoint bind 
-    (986bd7998844cae8cdb21b932aeb72b18e00c300565d2ee569c27d26a9973538): failed to bind host port for 0.0.0.0:53:172.18.0.2:53/tcp: address already in 
-    use
-
-Cette erreur nous indique qu'un service est déjà à l'écoute sur le port 53. Ce service est le suivant : `systemd-resolved`
-Nous l'arrêtons à l'aide la commande suivante : 
-
-    sudo systemctl disable systemd-resolved.service
-    sudo systemctl stop systemd-resolved.service
-
-Qu'observez-vous comme comportement pré-défini dans ce serveur Bind?  Indiquez vos observations et vos conclusions.
-Lorsque nous faisons un `dig`, nous pouvons observer la ligne `SERVER: ::1#53(localhost) (UDP)`
-Ceci indique que le serveur qui a récupéré la réponse est bien la machine locale et donc que le conteneur fait office de résolveur.
+Qu'observez-vous comme comportement pré-défini dans ce serveur Bind?  Indiquez vos observations et vos conclusions. 
+ 
+Le conteneur fait office de résolveur car lorsque nous faisons un `dig`, la ligne `SERVER: ::1#53(localhost) (UDP)` nous indique que le serveur ayant récupéré la réponse est la machine locale elle-même.
 
 ### 1.2.2. Configuration du mode autoritaire 
 
 - Pour chacune des trois fonctionnalités listées plus haut, quelle(s) instruction(s) permet sa mise en oeuvre? 
-1. `recursion no;` et `allow-query-cache {none;};` : interdiction de la récursion et de la mise en cache
-2. `allow-query {any;};` : requêtes acceptées depuis tout l'Internet
+1. Interdiction de la mise en cache : `recursion no;` et `allow-query-cache {none; };`
+2. Requêtes acceptées depuis tout l’Internet : `allow-query { any; };`
 3. Définition du serveur en tant que maître de la zone, en lui indiquant le fichier de zone à utiliser : `type master;` pour indiquer qu'il est autoritaire sur la zone, `file "/etc/bind/m1-4.zone";` pour indiquer le fichier de zone, et `allow-transfer { none; };` pour empêcher les transferts de zones.
 
 - Pourquoi interdit-on la récursion ? 
-
-Le serveur n'est pas un résolveur donc il ne doit pas répondre aux requêtes récursives
+Le serveur ne fera pas le rôle de résolveur donc il ne doit pas répondre aux requêtes récursives
 
 - Devez-vous configurer une zone inverse pour votre sous-domaine ?  Pourquoi ?  
-Ce n'est pas obligatoire mais possible pour que les professeurs puissent faire une requête inverse DNS pour savoir à quel groupe appartient quel VPS
+Elle n'est pas obligatoire mais pourrait être intéressante pour que les professeurs puissent faire une requête reverse DNS pour pouvoir vérifier rapidement à quel groupe appartient tel VPS 
 
 
-Reproduisez ici votre fichier ```named.conf``` ainsi que votre fichier de zone.  Indiquez également pour chacun le lien vers la version courante sur le repository.
- 
+Reproduisez ici votre fichier ```named.conf``` ainsi que votre fichier de zone.  Indiquez également pour chacun le lien vers la version courante sur le repository.  
 `named.conf`
-
-    options {
-        directory "/var/cache/bind";
-        version "not currently available";
-        allow-query { any; };
-        allow-query-cache { none; };
-        recursion no;
-        listen-on-v6 { none; };  # Désactive IPv6 si inutile
-    };
-
-    zone "m1-4.ephec-ti.be." {  # Notez le changement de nom ici
-        type master;
-        file "/etc/bind/m1-4.zone";  
-        allow-transfer { none; };
-    };
 
 `m1-4.zone`
 
-    $ORIGIN m1-4.ephec-ti.be.  # Doit correspondre à la zone déclarée
-    $TTL 86400
-
-    @    IN    SOA    ns.m1-4.ephec-ti.be. admin.m1-4.ephec-ti.be. (
-                    2025032001 ; Serial
-                    21600      ; Refresh
-                    3600       ; Retry
-                    604800     ; Expire
-                    86400      ; Minimum TTL
-    )
-
-    ; Enregistrements NS et A
-    @       IN    NS    ns.m1-4.ephec-ti.be.
-
-    ; Enregistrements A
-    ns      IN    A     54.36.181.86
-    www     IN    A     54.36.181.86
-    mail    IN    A     54.36.181.86
-
 Faites le bilan de la validation : 
 - Quelles commandes avez-vous utilisées? 
-
-`dig @localhost www.google.com` 
-`;; WARNING: recursion requested but not available`
-
-Ce message de warning est normal car nous n'avons pas accepté les requêtes récursives sur notre serveur
+1. `dig @localhost google.com`
+2. `dig @localhost www.m1-4.ephec-ti.be`
 
 - Quels résultats avez-vous obtenus, et quelles conclusions pouvez-vous en tirer sur le fonctionnement de votre serveur DNS ?  
-- Comment avez-vous configuré les logs ? Y avez-vous bien accès ? 
+Le serveur DNS fait name server autoritaire sur le domaine de notre VPS mais ne fait pas office de résolveur donc il ne nous permet pas de faire des requêtes DNS en dehors de notre zone
 
+- Comment avez-vous configuré les logs ? Y avez-vous bien accès ? 
 ## 1.2.3. Construction d'une image pour votre serveur autoritaire
 
-- Documentez votre Dockerfile.
- 
+- Documentez votre Dockerfile. 
+  
 `Dockerfile`
 
-    FROM ubuntu/bind9:latest
-
-    COPY bind/named.conf /etc/bind/named.conf
-    COPY bind/m1-4.zone /etc/bind/m1-4.zone
-
-    RUN chown -R bind:bind /etc/bind /var/cache/bind && \
-        chmod 644 /etc/bind/named.conf /etc/bind/m1-4.zone
-
-    CMD ["/usr/sbin/named", "-g", "-u", "bind"]
+```aaa ```
 
 `compose.yaml`
 
-    version: "3.8"
-
-    services:
-      bind:
-        build: .
-        container_name: bind
-        ports:
-          - "53:53/udp"
-          - "53:53/tcp"
-        volumes:
-          - ./bind/named.conf:/etc/bind/named.conf:ro
-          - ./bind/m1-4.zone:/etc/bind/m1-4.zone:ro
-          - bind_cache:/var/cache/bind
-        restart: unless-stopped
-
-     volumes:
-      bind_cache:
+```à compléter```
 
 - Comment avez-vous validé votre image ? 
+Le docker compose up s'est effectué sans soucis et nous avons effectué les commandes suivantes :  
+1. `dig @localhost google.com`
+2. `dig @localhost www.m1-4.ephec-ti.be`
 
-Pour valider le bon fonctionnement, nous avons lancé les commandes suivantes : 
-`docker compose up -d --build` : cette commande nous a permis de boot le docker compose 
-
-`dig @localhost www.google.com`
-`dig @localhost www.m1-4.ephec-ti.be`
-
-Les résultats de ces dig ont renvoyés les réponses attendues
 ## 1.3. Délégation de la zone
 
 - Indiquez ici les deux Resource Records à transférer à la zone parente
 
-`m1-4    IN  NS ns.m1-4.ephec-ti.be`
-
-`ns.m1-4 IN  A  54.36.181.86`
+```mettre les RR de m1-4.zone```
 
 - Montrez via des screenshots que la délégation fonctionne.  
+
+Pour vérifier que la délégation fonctionne, nous faisons un `dig @ns110.ovh.net www.m1-4.ephec-ti.be`  
+ce qui donne :  
+```montrer le screen```
 
 ## 1.4. Validation du serveur autoritaire
 
@@ -192,11 +116,25 @@ Si vous avez mis en place un des bonus proposés, documentez votre travail ici.
 ## 2.1. Génération des clés et signature de la zone
 
 - Documentez les modifications effectuées
+Nous devons faire une modification dans le fichier de configuration du DNS en ajoutant :  
+```inline-signing yes; dnssec-policy default;```
+
 - Après redémarrage de votre serveur, quels changements observez-vous? 
+En faisant cette commande : `dig +dnssec @localhost www.m1-4.ephec-ti.be`  
+Voici la réponse : 
+```à compléter```
+
 ## 2.2. Validation de la clé publique via la zone parente
 
 - Documentez la procédure de création du record DS
+Pour pouvoir commencer la création du record DS, il nous faut trouver la KSK
+`ls /var/cache/bind`  
+Voici le fichier où se trouve la KSK :  
+```Km1-4.ephec-ti.be.+013+06275.key ```
+
 - Reproduisez ici votre record DS. 
+
+```m1-4.ephec-ti.be. IN DS 6275 13 2 27C45914D395F9A55D6126F388A51ACB3603D9579E75253A43D24FB505C9222A```
 
 ## 2.3. Tester la sécurisation d'une zone DNS
 
@@ -205,6 +143,21 @@ Si vous avez mis en place un des bonus proposés, documentez votre travail ici.
 
 - Quelle(s) instruction(s) Bind permettent de contrôler si un résolveur effectue une validation DNSSEC ou non?  
 
+Il s'agit de l'instruction :
+
+`dnssec-validation`
+
+qui spécifie si le résolveur doit valider les signatures ou non.
+
+Il existe la commande :
+
+`trusted-keys`
+
+Avec laquelle on peut spécifier les clés de confiance à Bind.
+
 # Pour aller plus loin (facultatif)
 
 Si vous avez réalisé des bonus, documentez-les ici.  
+
+
+
