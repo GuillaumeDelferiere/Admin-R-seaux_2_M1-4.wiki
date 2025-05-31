@@ -7,6 +7,9 @@ Date de réalisation : ....................................
 
 Documentez et faites le point ici sur l'état de sécurisation de votre serveur.  
 
+- Les mises à jour logicielles sont effectuées chaque semaine avec `sudo apt update && sudo apt upgrade`
+
+
 # 3. Sécurisation des données
 
 ## 3.1. Isolation de la base de données
