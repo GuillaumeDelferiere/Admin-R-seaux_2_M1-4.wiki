@@ -63,12 +63,58 @@ Elle n'est pas obligatoire mais pourrait être intéressante pour que les profes
 Reproduisez ici votre fichier ```named.conf``` ainsi que votre fichier de zone.  Indiquez également pour chacun le lien vers la version courante sur le repository.  
 `named.conf`
 
+    http local {
+            endpoints { "/dns-query"; };
+    };
+
+    options {
+            directory "/var/cache/bind";
+        version "not currently available";
+        allow-query { any; };
+        allow-query-cache { none; };
+        recursion no;
+    };
+
+    zone "m1-4.ephec-ti.be." {
+        type master;
+        file "/etc/bind/m1-4.zone";
+        allow-transfer {
+            none;
+        };
+        inline-signing yes;
+        dnssec-policy default;
+    };
+
+
 `m1-4.zone`
 
+    $ORIGIN m1-4.ephec-ti.be.
+    $TTL 86400
+
+    @    IN    SOA    ns    admin.m1-4.ephec-ti.be (
+                    2025032001 ; serial
+                    21600 ; refresh
+                    3600 ; retry
+                    604800 ; expire
+                    86400 ; min TTL
+    )
+        IN    NS    ns
+    ns    IN    A    54.36.181.86
+    www    IN    A    54.36.181.86
+    blog   IN    CNAME    www.m1-4.ephec-ti.be.
+
+    @       IN  MX 10 mail.m1-4.ephec-ti.be.
+    mail    IN  A      54.36.181.86
+
 Faites le bilan de la validation : 
-- Quelles commandes avez-vous utilisées? 
+- Quelles commandes avez-vous utilisées?   
 1. `dig @localhost google.com`
+
+`WARNING: recursion requested but not available`
+
 2. `dig @localhost www.m1-4.ephec-ti.be`
+
+`www.m1-4.ephec-ti.be.   86400   IN      A       54.36.181.86`
 
 - Quels résultats avez-vous obtenus, et quelles conclusions pouvez-vous en tirer sur le fonctionnement de votre serveur DNS ?  
 Le serveur DNS fait name server autoritaire sur le domaine de notre VPS mais ne fait pas office de résolveur donc il ne nous permet pas de faire des requêtes DNS en dehors de notre zone
@@ -80,11 +126,33 @@ Le serveur DNS fait name server autoritaire sur le domaine de notre VPS mais ne 
   
 `Dockerfile`
 
-```aaa ```
+    FROM ubuntu/bind9:latest
+
+    COPY named.conf /etc/bind/named.conf
+    COPY m1-4.zone /etc/bind/m1-4.zone
+
+    RUN chown -R bind:bind /etc/bind/
+    RUN mkdir -p /var/cache/bind
+    RUN chown -R bind:bind /var/cache/bind
+
+    CMD ["/usr/sbin/named", "-g", "-c", "/etc/bind/named.conf", "-u", "bind"] 
 
 `compose.yaml`
 
-```à compléter```
+    services:
+      bind:
+        build:
+          context: ./bind
+          dockerfile: Dockerfile
+        container_name: bind
+        ports:
+          - "53:53/udp"
+          - "53:53/tcp"
+        volumes:
+          - bind_cache:/var/cache/bind
+
+    volumes:
+      bind_cache:
 
 - Comment avez-vous validé votre image ? 
 Le docker compose up s'est effectué sans soucis et nous avons effectué les commandes suivantes :  
@@ -95,18 +163,37 @@ Le docker compose up s'est effectué sans soucis et nous avons effectué les com
 
 - Indiquez ici les deux Resource Records à transférer à la zone parente
 
-```mettre les RR de m1-4.zone```
+    m1-4      IN  NS  ns.m1-4.ephec-ti.be.
+    ns.m1-4   IN  A  54.36.181.86
 
 - Montrez via des screenshots que la délégation fonctionne.  
 
 Pour vérifier que la délégation fonctionne, nous faisons un `dig @ns110.ovh.net www.m1-4.ephec-ti.be`  
 ce qui donne :  
-```montrer le screen```
+
+![Capture d'écran 2025-05-31 144059](https://github.com/user-attachments/assets/b2156fcd-5a63-4668-81cd-6d6b18a2f758)
+
 
 ## 1.4. Validation du serveur autoritaire
 
 - Indiquez le screenshot avec l'état de validation Zonemaster
+![Capture d'écran 2025-05-31 141242](https://github.com/user-attachments/assets/dd51bd59-10fd-4a01-9121-4e04b5049e87)
+![Capture d'écran 2025-05-31 141338](https://github.com/user-attachments/assets/bfd0afbb-6df6-465a-9328-3b2c26e2866d)
+![Capture d'écran 2025-05-31 141348](https://github.com/user-attachments/assets/356e6c72-dfd0-4706-bfb3-bd50f9c0dc90)
+
 - Expliquez avec vos mots ce que signifie chaque test
+1. Test Système : Vérification de la version du zonemaster engine
+2. Test Basique : Test pour savoir si le domaine a bien un domaine parent et un name server fonctionnel
+3. Test Adresse : Check les entrées reverse DNS et vérifie que les adresses de name server sont bien routables
+4. Test Connectivité : Vérifie que la connexion avec les names servers se font bien
+5. Test Consistance : Vérifie la syntaxe et l'intégrité des RRs et autres données
+6. Test DNSSEC : Vérifie les signatures, NSEC et différentes clés pour valider que DNSSEC fonctionne bien.  
+le point du DS n'est pas bon car la gestion des records DS n'est pas prise en charge par la zone parente
+7. Test Délégation : Vérifie la mise en place de la délégation à notre name server autoritaire
+8. Test NameServer : Checking général du NS et vérifie la version du software
+9. Test Syntaxe : Vérification de la syntaxe du nom de domaine, RNAME, MNAME
+10. Test Zone : Vérifie les paramètres, refresh, retry, expire, minimum, maximum du SOA
+
 - Faites le bilan de cette validation sur votre zone : quels sont les points d'amélioration ?  Si vous pouvez les réalisez, documentez les changements réalisés et montrez bien les screenshots du test de validation Zonemaster avant et après les modifications. 
 
 ## 1.5. Pour aller plus loin [facultatif]
@@ -123,23 +210,45 @@ Nous devons faire une modification dans le fichier de configuration du DNS en aj
 - Après redémarrage de votre serveur, quels changements observez-vous? 
 En faisant cette commande : `dig +dnssec @localhost www.m1-4.ephec-ti.be`  
 Voici la réponse : 
-```à compléter```
+
+![Capture d'écran 2025-05-31 144717](https://github.com/user-attachments/assets/651d3e38-6603-43e5-87b9-9e2db308949c)
 
 ## 2.2. Validation de la clé publique via la zone parente
 
 - Documentez la procédure de création du record DS
+
 Pour pouvoir commencer la création du record DS, il nous faut trouver la KSK
 `ls /var/cache/bind`  
+
 Voici le fichier où se trouve la KSK :  
 ```Km1-4.ephec-ti.be.+013+06275.key ```
 
 - Reproduisez ici votre record DS. 
+
+Nous générons le record DS avec cette commande `dnssec-dsfromkey /var/cache/bind/Km1-4.ephec-ti.be.+013+06275.key`
 
 ```m1-4.ephec-ti.be. IN DS 6275 13 2 27C45914D395F9A55D6126F388A51ACB3603D9579E75253A43D24FB505C9222A```
 
 ## 2.3. Tester la sécurisation d'une zone DNS
 
  - Documentez et commentez ici les résultats obtenus en validant votre configuration avec les trois outils mentionnés. 
+
+`https://dnssec-analyzer.verisignlabs.com/m1-4.ephec-ti.be`
+
+![Capture d'écran 2025-05-31 144908](https://github.com/user-attachments/assets/f189958b-3e6d-4ee6-9dd2-1d2111a4e51a)
+
+`https://dnsviz.net/d/m1-4.ephec-ti.be/dnssec/`
+
+![image](https://github.com/user-attachments/assets/5a4aebd1-a91d-4500-a8c5-6bc02a2c80c2)
+
+
+Avec la commande `dig m1-4.ephec-ti.be +dnssec`
+![image](https://github.com/user-attachments/assets/908bdd00-de7c-4db8-9060-6276780e5db0)
+
+Et enfin la commande `dig DNSKEY m1-9.ephec-ti.be +short` qui nous renvoie la clé publique du DNS
+
+`257 3 13 RE08T+fohJKxjyEwzKiiqO8inDH74NUcStCv+hYi+PiaMDOb7CCb85f0 nWtl7TRUsZOHpLT5tttmSozri401wA==`
+
 ## 2.4. Configurer un résolveur pour valider le DNSSEC
 
 - Quelle(s) instruction(s) Bind permettent de contrôler si un résolveur effectue une validation DNSSEC ou non?  
