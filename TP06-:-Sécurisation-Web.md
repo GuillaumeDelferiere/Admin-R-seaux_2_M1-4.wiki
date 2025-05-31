@@ -1,6 +1,6 @@
 # TP6 : Sécurisation du service web public
 
-Noms des auteurs :  ....................................
+Noms des auteurs :  Guillaume Delferiere
 Date de réalisation : ....................................
 
 # 2. Sécurisation serveur
@@ -12,11 +12,17 @@ Documentez et faites le point ici sur l'état de sécurisation de votre serveur.
 ## 3.1. Isolation de la base de données
 
 - Documentez ici les modifications effectuées sur votre infrastructure pour isoler la base de données.  
+Nous avons créé des sous-réseaux Docker pour isoler la base de données. Celle-ci est connectée au sous-réseau `db_net`. Le conteneur php est aussi connecté au sous-réseau `db_net` mais est aussi connecté au sous-réseau `dmznet` qui contient le conteneur `nginx` et `bind`
+
 - Etablissez une procédure de validation de l'isolation de la base de données.  
 
 ## 3.2. Configuration d'un utilisateur non privilégié
 
 - Documentez les modifications effectuées
+
+Un utilisateur non-privilégié a été créé dans la base de données lui donnant uniquement la possibilité de faire des `SELECT`.  
+Le fichier `db.env` a été modifié pour que ce soit cet utilisateur qui fasse les requêtes provenant du web.
+
 - Proposez une procédure de validation du fait que le serveur web ne peut pas effectuer d'opération dangereuse sur la DB. 
 ## 3.3.  Backup de la DB
 
@@ -26,6 +32,8 @@ Documentez et faites le point ici sur l'état de sécurisation de votre serveur.
 ## 3.4. Logs de la DB
 
 - Documentez brièvement comment accéder aux logs de la DB. 
+
+La commande `docker logs mariadb` va nous permettre d'accéder au logs du conteneur `mariadb`
 
 # 4. Sécurisation des communications avec HTTPS
 
@@ -37,6 +45,8 @@ Documentez et faites le point ici sur l'état de sécurisation de votre serveur.
 
 {: .question }
 >Que pense votre navigateur du certificat utilisé ?  Pourquoi ? Expliquez la problématique qui est ici mise en évidence.  
+
+Le navigateur nous signale que le certificat n'est pas digne de confiance car il a été auto-signé. L'autorité qui a signé le certificat (le même serveur qui expose ses services web) n'est pas vérifiée.
 
 ### 4.1.2. Configuration de Nginx en HTTPS pour le virtualhost ```www```
 
