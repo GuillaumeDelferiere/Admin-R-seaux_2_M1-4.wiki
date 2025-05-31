@@ -8,6 +8,11 @@ Date de réalisation : ....................................
 Documentez et faites le point ici sur l'état de sécurisation de votre serveur.  
 
 - Les mises à jour logicielles sont effectuées chaque semaine avec `sudo apt update && sudo apt upgrade`
+- Les images des conteneurs sont fixes et non plus latest
+- Seuls les ports utiles sont ouverts sur le vps  
+
+![image](https://github.com/user-attachments/assets/a7cd651e-31a4-46fa-bcf3-5e406748ab94)
+
 
 
 # 3. Sécurisation des données
