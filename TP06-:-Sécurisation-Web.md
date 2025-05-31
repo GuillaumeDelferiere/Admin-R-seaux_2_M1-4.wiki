@@ -1,6 +1,6 @@
 # TP6 : Sécurisation du service web public
 
-Noms des auteurs :  Guillaume Delferiere
+Noms des auteurs :  Guillaume Delferiere Cian Jones
 Date de réalisation : ....................................
 
 # 2. Sécurisation serveur
@@ -15,6 +15,12 @@ Documentez et faites le point ici sur l'état de sécurisation de votre serveur.
 Nous avons créé des sous-réseaux Docker pour isoler la base de données. Celle-ci est connectée au sous-réseau `db_net`. Le conteneur php est aussi connecté au sous-réseau `db_net` mais est aussi connecté au sous-réseau `dmznet` qui contient le conteneur `nginx` et `bind`
 
 - Etablissez une procédure de validation de l'isolation de la base de données.  
+
+Voici le résultat de la commande `ping` depuis le conteneur nginx 
+
+![image](https://github.com/user-attachments/assets/74d64104-6990-4e7d-b1df-3bcdaa36dfa4)
+
+On peut voir ici qu'il n'est pas possible de contacter la base de données ce qui prouve l'isolation de la DB. 
 
 ## 3.2. Configuration d'un utilisateur non privilégié
 
@@ -50,7 +56,30 @@ Le navigateur nous signale que le certificat n'est pas digne de confiance car il
 
 ### 4.1.2. Configuration de Nginx en HTTPS pour le virtualhost ```www```
 
-- Documentez la configuration en HTTPS de nginx.  Montrez via des screenshots bien choisi qu'elle est fonctionnelle.  
+Documentez la configuration en HTTPS de nginx.  Montrez via des screenshots bien choisi qu'elle est fonctionnelle.  
+
+    http {
+        server {
+            listen 80;
+            server_name www.m1-4.ephec-ti.be;
+            return 301 https://www.m1-4.ephec-ti.be;
+        }
+        server {
+            listen 443 ssl;
+            ssl_certificate /etc/ssl/certs/nginx-selfsigned.crt;
+            ssl_certificate_key /etc/ssl/private/nginx-selfsigned.key;
+            server_name www.m149.ephec-ti.be;
+            index index.html;
+            root /var/www/html/www;
+            location ~* \.php$ {
+                    fastcgi_pass php:9000;
+                    include fastcgi_params;
+                    fastcgi_param SCRIPT_FILENAME $document_root$fastcgi_script_name;
+            }
+        }
+    }
+
+![image](https://github.com/user-attachments/assets/f9317a1c-a81c-406a-a371-5184375c00f4)
 
 
 ## 4.2. Obtention d'un certificat Let's Encrypt pour le site ```www```
@@ -64,10 +93,46 @@ Documentez et prouvez la mise en place du certificat let's Encrypt sur vos virtu
 	- Quelle est l'URL où se trouve le token sur votre serveur nginx? 
 	- Voyez-vous le certificat reçu? De combien de parties se compose-t-il? 
 	- Où sont stockés les fichiers du certificat et de la clé privée générées par ```certbot```?
+
+On peut retrouver les challenges ACME en utilisant la commande `cat /var/log/letsencrypt/letsencrypt.log | grep -i --after 20 challenges` qui va filtrer les logs
+
+      "challenges": [
+        {
+          "type": "dns-01",
+          "url": "https://acme-v02.api.letsencrypt.org/acme/chall/2357957887/527850809377/YeL0OA",
+          "status": "pending",
+          "token": "0By5M-YrKB5Svu9Z8HY0TQiU2_VZAJEWVfEq9VFWbXc"
+        },
+        {
+          "type": "tls-alpn-01",
+          "url": "https://acme-v02.api.letsencrypt.org/acme/chall/2357957887/527850809377/8Dae1A",
+          "status": "pending",
+          "token": "0By5M-YrKB5Svu9Z8HY0TQiU2_VZAJEWVfEq9VFWbXc"
+        },
+        {
+          "type": "http-01",
+          "url": "https://acme-v02.api.letsencrypt.org/acme/chall/2357957887/527850809377/VWSF4A",
+          "status": "pending",
+          "token": "0By5M-YrKB5Svu9Z8HY0TQiU2_VZAJEWVfEq9VFWbXc"
+        }
+      ]
+    }
+
 >2. Vérifiez votre configuration ```nginx```: qu'est ce qui a changé? 
+
+Les certificats sont gérés par `certbot` qu'on peut voir avec les lignes suivantes : 
+
+    ssl_certificate /etc/letsencrypt/live/www.m1-4.ephec-ti.be/fullchain.pem; # managed by Certbot
+    ssl_certificate_key /etc/letsencrypt/live/www.m1-4.ephec-ti.be/privkey.pem; # managed by Certbot
+
 >3. Vérifiez si votre site web possède à présent un certificat signé par Let's Encrypt et s'il est accepté par votre navigateur
+
+![image](https://github.com/user-attachments/assets/546f8d3c-3949-4bb8-9fc0-1ef367376715)
+
 >4. Examinez le certificat reçu avec l'outil OpenSSL, et identifiez les champs indiquant la signature du CA. 
 >5. Vérifiez également le statut HTTPS du second Virtual Host : ```blog.lx-y.ephec-ti.be```.  Que se passe-t-il?  Comment pouvez-vous corriger ça ? 
+
+Le virtual host `blog` n'est pas certifié HTTPS mais nous pouvons simplement généré un second certificat pour le nom `blog`
 
 
 
