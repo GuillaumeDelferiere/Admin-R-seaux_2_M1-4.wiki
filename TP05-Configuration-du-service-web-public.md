@@ -9,9 +9,33 @@ Pour le service Web en particulier : quelle organisation utilisez-vous pour vos 
 # 1. Configuration de base d'un serveur web
 
 Documentez la première version de votre configuration Web avec : 
-- la configuration de base pour le premier site
-- le Virtual Hosting
-- la configuration des logs. 
+
+la configuration de base pour le premier site
+
+    events {
+    }
+    http {
+       server {
+           listen 80;
+      server_name www.m1-4.ephec-ti.be;
+      index index.html;
+      root /var/www/html/www;
+       }
+    }
+
+le Virtual Hosting
+
+       server {
+           listen 80;
+      server_name blog.m1-9.ephec-ti.be;
+      index index.html;
+      root /var/www/html/blog;
+       }
+
+la configuration des logs. 
+
+    log_format log_per_virtualhost '[$host] $remote_addr [$time_local] $status "$request" $body_bytes_sent';
+    access_log /dev/stdout log_per_virtualhost;
 
 Prouvez, via quelques screenshots bien choisis et soigneusement expliqués, le bon fonctionnement de chaque élément.   
 
