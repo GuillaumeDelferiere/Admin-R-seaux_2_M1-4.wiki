@@ -14,7 +14,10 @@ Cette erreur nous indique que le port 53 est déjà utilisé
 <img width="1256" height="152" alt="Capture d'écran 2025-08-27 172226" src="https://github.com/user-attachments/assets/7d662cb6-747a-44ec-b41d-2ae4ff167e61" />
 
 
-### Description du système 
+### Description du système
+
+<img width="397" height="657" alt="Capture d'écran 2025-08-27 235647" src="https://github.com/user-attachments/assets/d8452f70-702b-42ea-ae9a-0c83c6583b9c" />
+ 
 Le problème se trouve sur notre DNS
 
 ### Les étapes pour reproduire le bug
