@@ -13,7 +13,9 @@ Lors de cette analyse nous allons nous pencher sur les éléments suivants :
 Dans cette analyse nous allons donc identifier les menaces potentielles, évaluer les risques de ces menaces, et proposer des contre-mesures adaptées.
 
 ## 2. Schéma réseau
-mettre la photo du schéma réseau
+
+<img width="776" height="711" alt="Capture d'écran 2025-08-28 004303" src="https://github.com/user-attachments/assets/849ea870-cf82-418f-ad3d-c6085ec80df5" />
+
 
 ### Nos choix techniques et leurs raisons
 ##### Isolation de la base de donnée
