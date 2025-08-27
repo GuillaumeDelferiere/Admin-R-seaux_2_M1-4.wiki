@@ -1,90 +1,90 @@
-## 1. Préparation de l'environnement
+## 1. Configuration de l'environnement de travail
 
-### 1.1 Récupération du code source
+### 1.1 Installation et récupération du projet
 
 ```bash
-# Créer un répertoire pour le projet
-mkdir -p ~/high-throughput && cd ~/high-throughput
+# Création du répertoire de travail
+mkdir -p ~/tp-high-throughput && cd ~/tp-high-throughput
 
-# Cloner le dépôt GitHub
+# Clonage du repository GitHub
 git clone https://github.com/xavier-dubruille/woodytoys .
 ```
 
-### 1.2 Test local initial
+### 1.2 Validation du fonctionnement local
 
 ```bash
-# Se placer dans le dossier des services
+# Navigation vers le dossier services
 cd services
 
-# Démarrer l'application avec Docker Compose
+# Lancement de l'application via Docker Compose
 docker compose up -d
 
-# Tester l'accès à l'application
+# Validation de l'accès aux endpoints
 curl http://localhost
 curl http://localhost/api/misc/time
 
-# Arrêter l'application locale
+# Arrêt de l'environnement local
 docker compose down
 ```
 
-## 2. Adaptation pour Docker Swarm
+## 2. Préparation pour l'orchestration Docker Swarm
 
-### 2.1 Création du script de build
+### 2.1 Script de construction et publication des images
 
 ```bash
-cd ~/high-throughput
+cd ~/tp-high-throughput
 
-# Créer un script de build personnalisé
-cat > build_push.sh << 'EOF'
+# Création du script de build automatisé
+cat > publish_images.sh << 'EOF'
 #!/bin/bash
 
 set -e
 
-username="simonschool"
-version="1.0"
+registry_user="simonschool"
+tag_version="1.0"
 
-docker build -t $username/woody_api:$version services/api
-docker build -t $username/woody_rp:$version services/reverse-proxy
-docker build -t $username/woody_database:$version services/database
-docker build -t $username/woody_front:$version services/front
+docker build -t $registry_user/woody_api:$tag_version services/api
+docker build -t $registry_user/woody_rp:$tag_version services/reverse-proxy
+docker build -t $registry_user/woody_database:$tag_version services/database
+docker build -t $registry_user/woody_front:$tag_version services/front
 
-docker tag $username/woody_api:$version $username/woody_api:latest
-docker tag $username/woody_rp:$version $username/woody_rp:latest
-docker tag $username/woody_database:$version $username/woody_database:latest
-docker tag $username/woody_front:$version $username/woody_front:latest
+docker tag $registry_user/woody_api:$tag_version $registry_user/woody_api:latest
+docker tag $registry_user/woody_rp:$tag_version $registry_user/woody_rp:latest
+docker tag $registry_user/woody_database:$tag_version $registry_user/woody_database:latest
+docker tag $registry_user/woody_front:$tag_version $registry_user/woody_front:latest
 
 docker login
 
-docker push $username/woody_api:$version
-docker push $username/woody_api:latest
-docker push $username/woody_rp:$version
-docker push $username/woody_rp:latest
-docker push $username/woody_database:$version
-docker push $username/woody_database:latest
-docker push $username/woody_front:$version
-docker push $username/woody_front:latest
+docker push $registry_user/woody_api:$tag_version
+docker push $registry_user/woody_api:latest
+docker push $registry_user/woody_rp:$tag_version
+docker push $registry_user/woody_rp:latest
+docker push $registry_user/woody_database:$tag_version
+docker push $registry_user/woody_database:latest
+docker push $registry_user/woody_front:$tag_version
+docker push $registry_user/woody_front:latest
 EOF
 
-chmod +x build_push.sh
+chmod +x publish_images.sh
 
-# Exécuter le script
-./build_push.sh
+# Exécution du script de publication
+./publish_images.sh
 ```
 
-### 2.2 Création du fichier stack.yml
+### 2.2 Fichier de configuration Docker Stack
 
 ```bash
-cat > stack.yml << 'EOF'
+cat > docker-stack.yml << 'EOF'
 version: "3.9"
 
 services:
-  db:
+  database:
     image: simonschool/woody_database:latest
     environment:
       - MYSQL_DATABASE=woody
       - MYSQL_ROOT_PASSWORD=pass
     volumes:
-      - db-data:/var/lib/mysql
+      - mysql-data:/var/lib/mysql
     deploy:
       replicas: 1
       placement:
@@ -93,7 +93,7 @@ services:
       restart_policy:
         condition: on-failure
 
-  api:
+  backend-api:
     image: simonschool/woody_api:latest
     healthcheck:
       test: ["CMD", "curl", "-f", "http://localhost:5000/api/ping"]
@@ -112,7 +112,7 @@ services:
         constraints:
           - node.role == worker
 
-  front:
+  frontend:
     image: simonschool/woody_front:latest
     deploy:
       replicas: 2
@@ -122,7 +122,7 @@ services:
       restart_policy:
         condition: on-failure
 
-  reverse:
+  proxy:
     image: simonschool/woody_rp:latest
     ports:
       - "80:8080"
@@ -131,119 +131,119 @@ services:
       restart_policy:
         condition: on-failure
     depends_on:
-      - front
-      - api
+      - frontend
+      - backend-api
 
 networks:
   default:
     driver: overlay
 
 volumes:
-  db-data:
+  mysql-data:
 EOF
 ```
 
-## 3. Déploiement sur Swarm et Mesures Initiales
+## 3. Déploiement et mesures de performance initiales
 
-### 3.1 Déploiement de la stack
+### 3.1 Lancement de la stack sur Swarm
 
 ```bash
-# Sur le nœud manager
-cd ~/high-throughput
-docker stack deploy -c stack.yml woodytoys
+# Déploiement sur le nœud manager
+cd ~/tp-high-throughput
+docker stack deploy -c docker-stack.yml woodytoys-app
 
-# Vérifier le déploiement
-docker stack services woodytoys
-docker stack ps woodytoys
+# Vérification du statut des services
+docker stack services woodytoys-app
+docker stack ps woodytoys-app
 
-# Attendre que tous les services soient démarrés
+# Attente du démarrage complet
 sleep 60
 ```
 
-### 3.2 Mesure des performances initiales
+### 3.2 Tests de performance de base
 
 ```bash
-# Mesurer les temps de réponse
+# Mesure des temps de réponse standard
 time wget -O - http://swarm.m1-3.ephec-ti.be > /dev/null
-time curl http://swarm.m1-3.ephec-ti.be/api/misc/heavy?name=test
+time curl http://swarm.m1-3.ephec-ti.be/api/misc/heavy?name=benchmark
 time curl http://swarm.m1-3.ephec-ti.be/api/products/last
 
-# Mesurer le temps de chargement récursif
+# Test de téléchargement récursif
 time wget -r -np -nH --cut-dirs=1 http://swarm.m1-3.ephec-ti.be
 ```
 
-## 4. Scaling Horizontal
+## 4. Optimisation par scaling horizontal
 
-### 4.1 Augmentation du nombre de replicas
+### 4.1 Augmentation des instances d'API
 
 ```bash
-# Augmenter le nombre de replicas pour l'API
-docker service scale woodytoys_api=5
+# Scaling du service API
+docker service scale woodytoys-app_backend-api=5
 
-# Vérifier le scaling
+# Contrôle du scaling
 docker service ls
 ```
 
-### 4.2 Mesure des performances après scaling
+### 4.2 Évaluation post-scaling
 
 ```bash
-# Mesurer les temps de réponse après scaling
+# Nouvelles mesures de performance
 time wget -O - http://swarm.m1-3.ephec-ti.be > /dev/null
-time curl http://swarm.m1-3.ephec-ti.be/api/misc/heavy?name=test
+time curl http://swarm.m1-3.ephec-ti.be/api/misc/heavy?name=benchmark
 time curl http://swarm.m1-3.ephec-ti.be/api/products/last
 
-# Test avec plusieurs requêtes en parallèle
+# Test de charge parallèle
 for i in {1..5}; do
   curl -s http://swarm.m1-3.ephec-ti.be/api/misc/heavy?name=test$i &
 done
 wait
 ```
 
-## 5. Mise en Cache avec Redis
+## 5. Implémentation du cache avec Redis
 
-### 5.1 Modification de l'API pour utiliser Redis
+### 5.1 Développement du module de cache
 
 ```bash
-# Créer un dossier pour la version avec Redis
-mkdir -p ~/high-throughput/api-redis && cd ~/high-throughput/api-redis
+# Création du dossier pour l'API avec cache
+mkdir -p ~/tp-high-throughput/api-with-cache && cd ~/tp-high-throughput/api-with-cache
 
-# Copier les fichiers de l'API originale
-cp -r ~/high-throughput/services/api/* .
+# Copie des sources originales
+cp -r ~/tp-high-throughput/services/api/* .
 
-# Créer le wrapper Redis
-cat > redis_wrapper.py << 'EOF'
+# Module de gestion du cache Redis
+cat > cache_manager.py << 'EOF'
 import redis
 import json
 from functools import wraps
 
-redis_client = redis.Redis(host='redis', port=6379, db=0)
+redis_connection = redis.Redis(host='redis', port=6379, db=0)
 
-def cache_result(ttl=60):
+def cached_response(expiry_time=60):
     """
-    Décorateur pour mettre en cache les résultats d'une fonction
+    Décorateur pour la mise en cache des réponses
     """
-    def decorator(f):
-        @wraps(f)
-        def decorated_function(*args, **kwargs):
-            # Générer une clé unique basée sur le nom de la fonction et ses arguments
-            key = f"{f.__name__}:{str(args)}:{str(kwargs)}"
-
-            # Vérifier si le résultat est en cache
-            cached_value = redis_client.get(key)
-            if cached_value:
-                print(f"Cache hit for {key}")
-                return cached_value.decode('utf-8')
-
-            # Si non, exécuter la fonction et mettre en cache le résultat
-            print(f"Cache miss for {key}")
-            result = f(*args, **kwargs)
-            redis_client.setex(key, ttl, result)
+    def decorator(func):
+        @wraps(func)
+        def wrapper(*args, **kwargs):
+            # Construction de la clé de cache unique
+            cache_key = f"{func.__name__}:{str(args)}:{str(kwargs)}"
+            
+            # Tentative de récupération depuis le cache
+            cached_data = redis_connection.get(cache_key)
+            if cached_data:
+                print(f"Cache hit pour {cache_key}")
+                return cached_data.decode('utf-8')
+            
+            # Exécution de la fonction et mise en cache
+            print(f"Cache miss pour {cache_key}")
+            result = func(*args, **kwargs)
+            redis_connection.setex(cache_key, expiry_time, result)
             return result
-        return decorated_function
+        return wrapper
     return decorator
 EOF
 
-# Modifier le fichier main.py pour utiliser Redis
+# API modifiée avec cache Redis
 cat > main.py << 'EOF'
 import uuid
 from datetime import datetime
@@ -252,88 +252,88 @@ from flask import Flask, request
 from flask_cors import CORS
 
 import woody
-from redis_wrapper import cache_result
+from cache_manager import cached_response
 import redis
 
-app = Flask('my_api')
+app = Flask('woody_api')
 cors = CORS(app)
 
-redis_client = redis.Redis(host='redis', port=6379, db=0)
+redis_connection = redis.Redis(host='redis', port=6379, db=0)
 
 @app.get('/api/ping')
-def ping():
-    return 'ping'
+def health_check():
+    return 'healthy'
 
 @app.route('/api/misc/time', methods=['GET'])
-def get_time():
-    return f'misc: {datetime.now()}'
+def current_time():
+    return f'timestamp: {datetime.now()}'
 
 @app.route('/api/misc/heavy', methods=['GET'])
-@cache_result(ttl=30)
-def get_heavy():
+@cached_response(expiry_time=30)
+def heavy_computation():
     name = request.args.get('name')
-    r = woody.make_some_heavy_computation(name)
-    return f'{datetime.now()}: {r}'
+    result = woody.make_some_heavy_computation(name)
+    return f'{datetime.now()}: {result}'
 
 @app.route('/api/products', methods=['GET'])
-def add_product():
-    product = request.args.get('product')
-    woody.add_product(str(product))
-    redis_client.delete('get_last_product:():{}')
-    return str(product) or "none"
+def create_product():
+    product_name = request.args.get('product')
+    woody.add_product(str(product_name))
+    redis_connection.delete('get_latest_product:():{}')
+    return str(product_name) or "none"
 
 @app.route('/api/products/<int:product_id>', methods=['GET'])
-def get_product(product_id):
-    return "not yet implemented"
+def fetch_product(product_id):
+    return "fonctionnalité en développement"
 
 @app.route('/api/products/last', methods=['GET'])
-@cache_result(ttl=15)
-def get_last_product():
-    last_product = woody.get_last_product()
-    return f'db: {datetime.now()} - {last_product}'
+@cached_response(expiry_time=15)
+def get_latest_product():
+    latest_product = woody.get_last_product()
+    return f'database: {datetime.now()} - {latest_product}'
 
 @app.route('/api/orders/do', methods=['GET'])
-def create_order():
-    product = request.args.get('order')
-    order_id = str(uuid.uuid4())
-    process_order(order_id, product)
-    return f"Your process {order_id} has been created with this product : {product}"
+def process_order():
+    order_product = request.args.get('order')
+    order_uuid = str(uuid.uuid4())
+    handle_order(order_uuid, order_product)
+    return f"Commande {order_uuid} créée pour le produit : {order_product}"
 
 @app.route('/api/orders/', methods=['GET'])
-def get_order():
-    order_id = request.args.get('order_id')
-    status = woody.get_order(order_id)
-    return f'order "{order_id}": {status}'
+def check_order():
+    order_uuid = request.args.get('order_id')
+    order_status = woody.get_order(order_uuid)
+    return f'commande "{order_uuid}": {order_status}'
 
-def process_order(order_id, order):
-    status = woody.make_heavy_validation(order)
-    woody.save_order(order_id, status, order)
+def handle_order(order_id, product):
+    validation_status = woody.make_heavy_validation(product)
+    woody.save_order(order_id, validation_status, product)
 
 if __name__ == "__main__":
     woody.launch_server(app, host='0.0.0.0', port=5000)
 EOF
 ```
 
-### 5.2 Build et déploiement de l'image avec Redis
+### 5.2 Construction et déploiement avec Redis
 
 ```bash
-# Construire et pousser l'image
-docker build -t simonschool/woody_api:redis .
-docker push simonschool/woody_api:redis
+# Build de l'image avec cache
+docker build -t simonschool/woody_api:with-redis .
+docker push simonschool/woody_api:with-redis
 
-# Créer le fichier stack_redis.yml
-cd ~/high-throughput
-cat > stack_redis.yml << 'EOF'
+# Configuration stack avec Redis
+cd ~/tp-high-throughput
+cat > docker-stack-redis.yml << 'EOF'
 version: "3.9"
 
 services:
-  db:
+  database:
     image: simonschool/woody_database:latest
     environment:
       - MYSQL_DATABASE=woody
       - MYSQL_ROOT_PASSWORD=pass
     volumes:
-      - db-data:/var/lib/mysql
+      - mysql-data:/var/lib/mysql
     deploy:
       replicas: 1
       placement:
@@ -342,15 +342,15 @@ services:
       restart_policy:
         condition: on-failure
 
-  redis:
+  cache-server:
     image: redis:alpine
     deploy:
       replicas: 1
       restart_policy:
         condition: on-failure
 
-  api:
-    image: simonschool/woody_api:redis
+  backend-api:
+    image: simonschool/woody_api:with-redis
     healthcheck:
       test: ["CMD", "curl", "-f", "http://localhost:5000/api/ping"]
       interval: 30s
@@ -368,7 +368,7 @@ services:
         constraints:
           - node.role == worker
 
-  front:
+  frontend:
     image: simonschool/woody_front:latest
     deploy:
       replicas: 2
@@ -378,7 +378,7 @@ services:
       restart_policy:
         condition: on-failure
 
-  reverse:
+  proxy:
     image: simonschool/woody_rp:latest
     ports:
       - "80:8080"
@@ -387,104 +387,103 @@ services:
       restart_policy:
         condition: on-failure
     depends_on:
-      - front
-      - api
+      - frontend
+      - backend-api
 
 networks:
   default:
     driver: overlay
 
 volumes:
-  db-data:
+  mysql-data:
 EOF
 
-# Télécharger l'image Redis si nécessaire
+# Récupération de l'image Redis
 docker pull redis:alpine
 
-# Déployer la stack avec Redis
-docker stack deploy -c stack_redis.yml woodytoys
+# Déploiement avec cache Redis
+docker stack deploy -c docker-stack-redis.yml woodytoys-app
 
-# Attendre que tous les services soient démarrés
+# Attente du démarrage
 sleep 60
 ```
 
-### 5.3 Mesure des performances avec Redis
+### 5.3 Tests de performance avec cache
 
 ```bash
-# Premier appel (cache miss)
-time curl http://swarm.m1-3.ephec-ti.be/api/misc/heavy?name=test
+# Test initial (cache miss)
+time curl http://swarm.m1-3.ephec-ti.be/api/misc/heavy?name=benchmark
 
-# Deuxième appel (cache hit)
-time curl http://swarm.m1-3.ephec-ti.be/api/misc/heavy?name=test
+# Test suivant (cache hit)
+time curl http://swarm.m1-3.ephec-ti.be/api/misc/heavy?name=benchmark
 
-# Premier appel à l'API produit (cache miss)
+# Test API produit (cache miss)
 time curl http://swarm.m1-3.ephec-ti.be/api/products/last
 
-# Deuxième appel à l'API produit (cache hit)
+# Test API produit (cache hit)
 time curl http://swarm.m1-3.ephec-ti.be/api/products/last
 ```
 
-## 6. Mise en place d'un CDN
+## 6. Intégration CDN
 
-### 6.1 Création d'un compte Gcore et configuration du CDN
+### 6.1 Configuration du service CDN Gcore
 
-1. Créez un compte sur [https://gcore.com/](https://gcore.com/)
-2. Dans le dashboard, allez dans "CDN" > "Resources"
-3. Créez une nouvelle ressource :
-   - Origin URL: <http://swarm.m1-3.ephec-ti.be>
-   - Nom de la ressource: woodytoys-cdn
+1. Inscription sur [https://gcore.com/](https://gcore.com/)
+2. Navigation vers "CDN" > "Resources" dans le tableau de bord
+3. Configuration d'une nouvelle ressource :
+   - URL d'origine: <http://swarm.m1-3.ephec-ti.be>
+   - Nom de la ressource: woodytoys-cdn-resource
    - CNAME personnalisé: cdn.m1-3.ephec-ti.be
 
 ### 6.2 Configuration DNS pour le CDN
 
 ```bash
-# Sur le serveur DNS
+# Configuration sur le serveur DNS
 cd ~/dns-public
 
-# Modifier le fichier de zone pour ajouter le CNAME
+# Ajout du CNAME dans la zone DNS
 echo "cdn   IN   CNAME   XXXXX.cdn.gcore.com." >> zone/m1-3.zone
 
-# Incrémenter le serial dans le SOA
+# Mise à jour du serial dans le SOA
 
-# Redémarrer le service DNS
+# Redémarrage du service DNS
 docker restart dns
 
-# Vérifier la résolution DNS
+# Test de résolution DNS
 dig @localhost cdn.m1-3.ephec-ti.be
 ```
 
-### 6.3 Modification du frontend pour utiliser le CDN
+### 6.3 Adaptation du frontend pour le CDN
 
 ```bash
-mkdir -p ~/high-throughput/front-cdn && cd ~/high-throughput/front-cdn
+mkdir -p ~/tp-high-throughput/frontend-cdn && cd ~/tp-high-throughput/frontend-cdn
 
-# Copier les fichiers du frontend
-cp -r ~/high-throughput/services/front/* .
+# Copie des fichiers frontend
+cp -r ~/tp-high-throughput/services/front/* .
 
-# Modifier l'index.html pour utiliser le CDN
-# Changer l'URL de l'image dans index.html pour utiliser le CDN
-# Remplacer /5mo.jpg par https://cdn.m1-3.ephec-ti.be/5mo.jpg
+# Modification de index.html pour utiliser le CDN
+# Remplacement de /5mo.jpg par https://cdn.m1-3.ephec-ti.be/5mo.jpg dans index.html
 
-# Construire et pousser l'image
-docker build -t simonschool/woody_front:cdn .
-docker push simonschool/woody_front:cdn
+# Construction et publication de l'image
+docker build -t simonschool/woody_front:cdn-enabled .
+docker push simonschool/woody_front:cdn-enabled
 ```
 
-### 6.4 Déploiement de la version avec CDN
+### 6.4 Déploiement de la version optimisée CDN
 
 ```bash
-cd ~/high-throughput
-cat > stack_redis_cdn.yml << 'EOF'
+cd ~/tp-high-throughput
+cat > docker-stack-complete.yml << 'EOF'
 version: "3.9"
 
 services:
-  db:
+  database:
     image: simonschool/woody_database:latest
     environment:
       - MYSQL_DATABASE=woody
       - MYSQL_ROOT_PASSWORD=pass
     volumes:
-      - db-data:/var/lib/mysql
+      - mysql-data:/var/lib/mysql
     deploy:
       replicas: 1
       placement:
@@ -493,15 +492,15 @@ services:
       restart_policy:
         condition: on-failure
 
-  redis:
+  cache-server:
     image: redis:alpine
     deploy:
       replicas: 1
       restart_policy:
         condition: on-failure
 
-  api:
-    image: simonschool/woody_api:redis
+  backend-api:
+    image: simonschool/woody_api:with-redis
     healthcheck:
       test: ["CMD", "curl", "-f", "http://localhost:5000/api/ping"]
       interval: 30s
@@ -519,8 +518,8 @@ services:
         constraints:
           - node.role == worker
 
-  front:
-    image: simonschool/woody_front:cdn
+  frontend:
+    image: simonschool/woody_front:cdn-enabled
     deploy:
       replicas: 2
       update_config:
@@ -529,7 +528,7 @@ services:
       restart_policy:
         condition: on-failure
 
-  reverse:
+  proxy:
     image: simonschool/woody_rp:latest
     ports:
       - "80:8080"
@@ -538,95 +537,95 @@ services:
       restart_policy:
         condition: on-failure
     depends_on:
-      - front
-      - api
+      - frontend
+      - backend-api
 
 networks:
   default:
     driver: overlay
 
 volumes:
-  db-data:
+  mysql-data:
 EOF
 
-# Déployer la stack avec CDN
-docker stack deploy -c stack_redis_cdn.yml woodytoys
+# Déploiement de la configuration complète
+docker stack deploy -c docker-stack-complete.yml woodytoys-app
 
-# Attendre que tous les services soient démarrés
+# Pause pour le démarrage
 sleep 60
 ```
 
-### 6.5 Mesure des performances avec CDN
+### 6.5 Tests de performance avec CDN
 
 ```bash
-# Mesurer le temps de chargement de la page
+# Mesure du temps de chargement de page
 time wget -O - http://swarm.m1-3.ephec-ti.be > /dev/null
 
-# Mesurer le temps de chargement récursif
+# Test de téléchargement récursif optimisé
 time wget -r -np -nH --cut-dirs=1 http://swarm.m1-3.ephec-ti.be
 ```
 
-## 7. Résultats
+## 7. Analyse des résultats
 
-### 7.1 Tableau comparatif des performances
+### 7.1 Comparaison des performances
 
-| Configuration | Temps de chargement récursif | API lente | API DB |
-|---------------|----------------------|-----------|--------|
-| Initial       | 16.065 s               | 5.029 s    | 15.198 s |
-| + Replicas    | 16.093 s               | 5.040 s    | 15.169 s |
-| + Redis       | 16.102 s               | 5.058 s (miss) 0.021 S (hit) | 15.214 s (miss) 0.032 s (hit) |
-| + CDN         | 0.030 s               | //    | // |
+| Version | Chargement récursif | API calcul intensif | API base de données |
+|---------|-------------------|-------------------|-------------------|
+| Baseline | 16.065 s | 5.029 s | 15.198 s |
+| Avec replicas | 16.093 s | 5.040 s | 15.169 s |
+| Avec Redis | 16.102 s | 5.058 s (miss) / 0.021 s (hit) | 15.214 s (miss) / 0.032 s (hit) |
+| Avec CDN | 0.030 s | identique | identique |
 
-### 7.2 Observations
+### 7.2 Analyse des améliorations
 
 1. **Scaling horizontal** :
-   - Impact sur l'API : Peu d'amélioration car le serveur Flask n'est pas multi-threadé
-   - Impact sur les requêtes DB : Pas d'amélioration car la DB reste limitée à une connexion
+   - Impact sur l'API : Amélioration limitée due à la nature single-thread de Flask
+   - Impact sur les requêtes DB : Pas d'amélioration notable car la DB reste un goulot d'étranglement
 
-2. **Cache Redis** :
-   - Impact considérable sur les temps de réponse pour les appels répétés
-   - Amélioration de 99.6% sur l'API lente et 99.8% sur l'API DB lors d'un cache hit
+2. **Mise en cache Redis** :
+   - Impact majeur sur les appels répétés
+   - Gain de 99.6% sur l'API calcul intensif et 99.8% sur l'API DB lors d'un hit cache
 
 3. **CDN** :
-   - Amélioration majeure du chargement des ressources statiques
-   - Réduction de 99.8% du temps de chargement total
+   - Amélioration drastique pour les ressources statiques
+   - Réduction de 99.8% du temps de chargement global
 
-## 8. Solutions possibles pour la base de données
+## 8. Stratégies d'amélioration pour la base de données
 
-Pour améliorer les performances de la base de données, voici quelques solutions possibles :
+Pour optimiser davantage les performances de la base de données, plusieurs approches sont envisageables :
 
-### 8.1 Read-Write Splitting
+### 8.1 Architecture Master-Slave
 
-Cette solution consiste à séparer les opérations de lecture et d'écriture :
+Cette approche sépare les opérations de lecture et d'écriture :
 
-- Un serveur principal (master) gère toutes les écritures
-- Plusieurs serveurs secondaires (slaves) gèrent les lectures
+- Un serveur maître gère les opérations d'écriture
+- Des serveurs esclaves répliqués gèrent les opérations de lecture
 
-Avantages :
+Bénéfices :
 
-- Meilleure scalabilité pour les lectures
-- Répartition de la charge
-- Haute disponibilité
+- Amélioration de la scalabilité en lecture
+- Distribution efficace de la charge
+- Amélioration de la disponibilité
 
-### 8.2 CQRS (Command Query Responsibility Segregation)
+### 8.2 Pattern CQRS (Command Query Responsibility Segregation)
 
-Le pattern CQRS sépare :
+Le CQRS sépare :
 
-- Le modèle de commande (écritures) : optimisé pour les transactions
-- Le modèle de requête (lectures) : optimisé pour les lectures, potentiellement dénormalisé
+- Le modèle de commandes (écritures) : optimisé pour les transactions ACID
+- Le modèle de requêtes (lectures) : optimisé pour les performances, potentiellement dénormalisé
 
-Avantages :
+Bénéfices :
 
-- Meilleure performance des requêtes de lecture
-- Modèles optimisés pour chaque cas d'usage
-- Évolutivité indépendante
+- Optimisation spécialisée pour chaque type d'opération
+- Amélioration des performances de lecture
+- Évolutivité indépendante des composants
 
-### 8.3 Sharding
+### 8.3 Partitionnement horizontal (Sharding)
 
-Le sharding consiste à diviser les données sur plusieurs serveurs selon une clé de partitionnement.
+Le sharding divise les données sur plusieurs serveurs selon une stratégie de partitionnement.
 
-Avantages :
+Bénéfices :
 
-- Scalabilité horizontale presque illimitée
-- Meilleure distribution de la charge
-- Améliore les performances pour des requêtes ciblées
+- Scalabilité horizontale quasi-infinie
+- Distribution équilibrée de la charge
+- Performance améliorée pour les requêtes ciblées
