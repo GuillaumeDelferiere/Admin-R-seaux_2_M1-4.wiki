@@ -11,12 +11,8 @@ sudo nano /etc/hosts
 # Ajouter ou adapter :
 127.0.1.1 manager-1 vps-1234567.vps.ovh.net vps-1234567
 
-# Deuxième VPS (54.36.182.168)
-sudo hostnamectl set-hostname manager-2
-sudo nano /etc/hosts
-127.0.1.1 manager-2 vps-1234567.vps.ovh.net vps-1234567
 
-# Troisième VPS (54.36.181.115)
+# Deuxième VPS (72.60.44.138)
 sudo hostnamectl set-hostname worker-1
 sudo nano /etc/hosts
 127.0.1.1 worker-1 vps-1234567.vps.ovh.net vps-1234567
@@ -85,15 +81,15 @@ HEALTHCHECK --interval=30s --timeout=5s --start-period=5s   CMD curl -f http://l
 ### 2.2 Build & push vers DockerHub
 
 ```bash
-docker build -t votrenom/woodytoys:1.0 .
+docker build -t osirus705/woodytoys:1.0 .
 docker login
-docker push votrenom/woodytoys:1.0
+docker push osirus705/woodytoys:1.0
 ```
 
 ### 2.3 Vérification locale
 
 ```bash
-docker run -d -p 8080:80 --name demo votrenom/woodytoys:1.0
+docker run -d -p 8080:80 --name demo osirus705/woodytoys:1.0
 curl http://localhost:8080
 docker rm -f demo
 ```
@@ -107,7 +103,7 @@ docker rm -f demo
 Sur le premier manager :  
 
 ```bash
-docker swarm init --advertise-addr 54.36.181.87
+docker swarm init --advertise-addr 54.36.181.86
 ```
 
 Un jeton pour **manager** et un pour **worker** seront générés. Conservez-les.
@@ -115,11 +111,9 @@ Un jeton pour **manager** et un pour **worker** seront générés. Conservez-les
 ### 3.2 Rejoindre le cluster
 
 ```bash
-# Sur manager-2
-docker swarm join --token <token-manager> 54.36.181.87:2377
 
 # Sur worker-1
-docker swarm join --token <token-worker> 54.36.181.87:2377
+docker swarm join --token <token-worker> 54.36.181.86:2377
 ```
 
 ### 3.3 Vérification
@@ -141,7 +135,7 @@ docker node promote <NODE_ID>
 ### 4.1 Lancer le service
 
 ```bash
-docker service create   --name woodytoys-app   --publish 8080:80   --replicas 3   votrenom/woodytoys:1.0
+docker service create   --name woodytoys-app   --publish 8080:80   --replicas 3   osirus705/woodytoys:1.0
 
 docker service ls
 docker service ps woodytoys-app
@@ -156,7 +150,7 @@ curl http://localhost:8080
 sudo systemctl stop docker
 
 # Vérifier que le service est toujours dispo
-curl http://<IP>:8080
+curl http://swarm.m1-4.ephec-ti.be:8080
 docker service ps woodytoys-app
 ```
 
@@ -164,10 +158,10 @@ docker service ps woodytoys-app
 
 ```bash
 # Modifier index.php puis rebuild
-docker build -t votrenom/woodytoys:1.1 .
-docker push votrenom/woodytoys:1.1
+docker build -t osirus705/woodytoys:1.1 .
+docker push osirus705/woodytoys:1.1
 
-docker service update --image votrenom/woodytoys:1.1 woodytoys-app
+docker service update --image osirus705/woodytoys:1.1 woodytoys-app
 ```
 
 ### 4.4 Scaling
@@ -183,16 +177,15 @@ docker service scale woodytoys-app=5
 Configuration dans votre zone DNS :  
 
 ```zone
-swarm IN A 54.36.181.87
-swarm IN A 54.36.182.168
-swarm IN A 54.36.181.115
+swarm IN A 54.36.181.86
+swarm IN A 72.60.44.138
 ```
 
 Tests :  
 
 ```bash
-dig swarm.m1-3.ephec-ti.be
-curl http://swarm.m1-3.ephec-ti.be:8080
+dig swarm.m1-4.ephec-ti.be
+curl http://swarm.m1-4.ephec-ti.be:8080
 ```
 
 ---
