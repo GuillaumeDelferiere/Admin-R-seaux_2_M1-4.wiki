@@ -1,25 +1,31 @@
+# Architecture Microservices WoodyToys - Groupe M1-4
+
 ## Section 1. Décomposition en services distribués
 
 ### 1.1. Segmentation modulaire de l'application
 
-La refactorisation de l'application monolithique s'articule autour de quatre domaines métier distincts:
+La refactorisation de l'application monolithique s'articule autour de six domaines métier distincts:
 
 ```bash
 # Architecture des composants distribués
-microservices/
-  ├── utility-api/         # Service utilitaire et calculs
-  ├── catalog-api/         # Service catalogue produits
-  ├── fulfillment-api/     # Service traitement commandes
-  ├── data-layer/          # Couche de persistance
-  ├── gateway-proxy/       # Point d'entrée unifié
-  └── web-interface/       # Interface utilisateur
+high-throughput/
+  ├── services/
+  │   ├── misc-service/        # Service utilitaire et calculs
+  │   ├── product-service/     # Service catalogue produits
+  │   ├── order-service/       # Service traitement commandes
+  │   ├── database/            # Couche de persistance MySQL
+  │   ├── reverse-proxy/       # Point d'entrée unifié Nginx
+  │   └── front/              # Interface utilisateur
+  ├── stack.yml               # Configuration Docker Swarm
+  ├── build_push.sh           # Script de construction des images
+  └── deploy-swarm.sh         # Script de déploiement automatisé
 ```
 
 Chaque module opère de manière autonome avec ses propres responsabilités:
 
-- **utility-api**: Centralise les opérations de calcul et fonctions utilitaires
-- **catalog-api**: Responsable de la gestion complète du catalogue
-- **fulfillment-api**: Orchestration du processus de commande client
+- **misc-service**: Centralise les opérations de calcul et fonctions utilitaires
+- **product-service**: Responsable de la gestion complète du catalogue
+- **order-service**: Orchestration du processus de commande client
 
 ### 1.2. Containerisation des services
 
@@ -43,28 +49,28 @@ EXPOSE 5000
 CMD [ "python", "main.py" ]
 ```
 
-Le processus de déploiement s'appuie sur l'orchestration Swarm:
+Le processus de déploiement s'appuie sur l'orchestration Swarm avec Docker Hub **osirus705**:
 
 ```bash
 # Pipeline de construction et publication
-./container_builder.sh
+./build_push.sh
 
 # Orchestration distribuée
-docker stack deploy -c distributed-stack.yml woody-platform
+docker stack deploy -c stack.yml woodytoys
 ```
 
 ## Section 2. Messaging asynchrone avec RabbitMQ
 
 ### 2.1. Infrastructure de messaging
 
-L'intégration de RabbitMQ comme courtier de messages permet la communication asynchrone inter-services:
+L'intégration de RabbitMQ comme courtier de messages permet la communication asynchrone inter-services sur le VPS **54.36.181.86**:
 
 ```yaml
 # Configuration du broker de messages
-message-broker:
+rabbitmq:
   image: rabbitmq:3-management
   volumes:
-    - message-data:/var/lib/rabbitmq
+    - rabbitmq-data:/var/lib/rabbitmq
   ports:
     - "15672:15672"
   deploy:
@@ -75,18 +81,18 @@ message-broker:
     restart_policy:
       condition: on-failure
   healthcheck:
-    test: ["CMD", "rabbitmqctl", "node_health_check"]
-    interval: 45s
-    timeout: 15s
-    retries: 5
-    start_period: 60s
+    test: ["CMD", "rabbitmqctl", "status"]
+    interval: 30s
+    timeout: 10s
+    retries: 3
+    start_period: 30s
 ```
 
 ### 2.2. Pattern producteur-consommateur pour les commandes
 
 L'architecture de traitement des commandes implémente un pattern asynchrone robuste:
 
-1. **Service fulfillment-api**: Réceptionne les demandes et les publie dans la queue
+1. **Service order-service**: Réceptionne les demandes et les publie dans la queue
 
    ```python
    # Module de publication des messages
@@ -101,31 +107,7 @@ L'architecture de traitement des commandes implémente un pattern asynchrone rob
        ))
    ```
 
-2. **Service order-processor**: Traite les commandes de manière asynchrone
-
-   ```python
-   # Module de consommation des messages
-   channel.queue_declare(queue='order_queue', durable=True)
-   channel.basic_qos(prefetch_count=1)
-   channel.basic_consume(queue='order_queue', on_message_callback=process_order)
-   ```
-
-3. **Logique de traitement**:
-
-   ```python
-   def process_order(channel, method, properties, body):
-       # Désérialisation du payload
-       order_data = json.loads(body)
-       order_ref = order_data['order_ref']
-       item = order_data['item']
-       
-       # Processus de validation métier
-       validation_result = woody.make_heavy_validation(item)
-       woody.save_order(order_ref, validation_result, item)
-       
-       # Confirmation de traitement
-       channel.basic_ack(delivery_tag=method.delivery_tag)
-   ```
+2. **Service order-worker**: Traite les commandes de manière asynchrone
 
 ### 2.3. Bénéfices de l'architecture asynchrone
 
@@ -145,15 +127,15 @@ La configuration Nginx implémente un routage sophistiqué basé sur les pattern
 ```nginx
 # Configuration de routage avancée
 # Service utilitaire
-location ~ ^/api/utility {
-    proxy_pass http://utility-api:5000;
+location ~ ^/api/misc {
+    proxy_pass http://misc-service:5000;
     proxy_set_header Host $host;
     proxy_set_header X-Real-IP $remote_addr;
     proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
     proxy_set_header X-Forwarded-Proto $scheme;
     
     # Limitation de débit adaptatif
-    limit_req zone=utility_zone burst=15 nodelay;
+    limit_req zone=api_limit burst=15 nodelay;
     
     # Timeouts optimisés pour calculs intensifs
     proxy_connect_timeout 180s;
@@ -162,14 +144,14 @@ location ~ ^/api/utility {
 }
 
 # Service catalogue
-location ~ ^/api/catalog {
-    proxy_pass http://catalog-api:5000;
+location ~ ^/api/product {
+    proxy_pass http://product-service:5000;
     # Configuration similaire...
 }
 
 # Service commandes
-location ~ ^/api/fulfillment {
-    proxy_pass http://fulfillment-api:5000;
+location ~ ^/api/order {
+    proxy_pass http://order-service:5000;
     # Configuration similaire...
 }
 ```
@@ -181,24 +163,18 @@ Implémentation d'un mécanisme de rate limiting différencié par service:
 ```nginx
 # Zones de limitation par typologie de service
 # Configuration globale
-limit_req_zone $binary_remote_addr zone=utility_zone:10m rate=8r/s;
-limit_req_zone $binary_remote_addr zone=catalog_zone:10m rate=12r/s;
-limit_req_zone $binary_remote_addr zone=fulfillment_zone:10m rate=5r/s;
+limit_req_zone $binary_remote_addr zone=api_limit:10m rate=10r/s;
 
 # Application aux endpoints
-location ~ ^/api/utility {
-    # ...
-    limit_req zone=utility_zone burst=15 nodelay;
+location /api {
+    proxy_pass http://api:5000;
+    limit_req zone=api_limit burst=10 nodelay;
 }
 
-location ~ ^/api/catalog {
-    # ...
-    limit_req zone=catalog_zone burst=8 nodelay;
-}
-
-location ~ ^/api/fulfillment {
-    # ...
-    limit_req zone=fulfillment_zone burst=3 nodelay;
+location / {
+    proxy_pass http://front:80;
+    # Limitation pour simuler du trafic élevé
+    limit_rate 300k;
 }
 
 # Gestion personnalisée des dépassements
@@ -209,42 +185,36 @@ location = /api_limit_reached.html {
 }
 ```
 
-Cette configuration avancée:
+## Section 4. Orchestration et mise à l'échelle Docker Swarm
 
-- Applique des limites spécialisées par domaine métier
-- Gère les bursts avec des seuils adaptés au contexte
-- Fournit des messages d'erreur structurés en JSON
+### 4.1. Stratégie de réplication optimisée
 
-## Section 4. Orchestration et mise à l'échelle
-
-### 4.1. Stratégie de réplication Swarm
-
-La configuration d'orchestration définit une stratégie de scaling différenciée:
+La configuration d'orchestration définit une stratégie de scaling différenciée dans `stack.yml`:
 
 ```yaml
 # Configuration de réplication optimisée
-utility-api:
-  # ...
-  deploy:
-    replicas: 4
-    # ...
-
-catalog-api:
+misc-service:
   # ...
   deploy:
     replicas: 3
     # ...
 
-fulfillment-api:
+product-service:
+  # ...
+  deploy:
+    replicas: 3
+    # ...
+
+order-service:
   # ...
   deploy:
     replicas: 2
     # ...
 
-order-processor:
+order-worker:
   # ...
   deploy:
-    replicas: 6
+    replicas: 5
     # ...
 ```
 
@@ -260,10 +230,10 @@ Les services implémentent une stratégie de déploiement zéro-downtime:
 ```yaml
 # Template de déploiement robuste
 deploy:
-  replicas: 4
+  replicas: 3
   update_config:
-    parallelism: 2
-    delay: 15s
+    parallelism: 1
+    delay: 10s
     failure_action: rollback
   restart_policy:
     condition: on-failure
@@ -276,170 +246,141 @@ deploy:
       - spread: node.labels.zone
 ```
 
-## Section 5. Suite de tests et validation
+## Section 5. Scripts d'automatisation du groupe M1-4
 
-### 5.1. Framework de tests automatisés
-
-Script de validation complète de l'écosystème distribué:
+### 5.1. Script de construction des images (`build_push.sh`)
 
 ```bash
 #!/bin/bash
+set -e
+username="osirus705"
+version="1.0"
 
-# Suite de tests pour l'architecture distribuée WoodyToys
+# Construction des images pour chaque service
+docker build -t $username/woody_misc:$version services/misc-service
+docker build -t $username/woody_product:$version services/product-service
+docker build -t $username/woody_order:$version services/order-service
+docker build -t $username/woody_order_worker:$version -f services/order-service/Dockerfile.worker services/order-service
+docker build -t $username/woody_rp:$version services/reverse-proxy
+docker build -t $username/woody_database:$version services/database
+docker build -t $username/woody_front:$version services/front
 
-echo "=== Validation de l'architecture microservices ==="
-
-echo -e "\n→ Test du service utilitaire..."
-curl -s http://localhost/api/utility/time
-echo
-
-echo -e "\n→ Validation du cache distribué..."
-echo "Première requête (cache miss):"
-time curl -s http://localhost/api/utility/compute?name=validation
-echo -e "\nSeconde requête (cache hit):"
-time curl -s http://localhost/api/utility/compute?name=validation
-
-echo -e "\n→ Test du service catalogue..."
-echo "Insertion d'un nouvel item:"
-curl -s -X GET "http://localhost/api/catalog?product=TestItem$(date +%s)"
-echo -e "\nRécupération du dernier élément:"
-curl -s http://localhost/api/catalog/latest
-
-echo -e "\n→ Validation du traitement asynchrone..."
-echo "Soumission d'une commande:"
-REFERENCE=$(curl -s http://localhost/api/fulfillment/submit?order=TestItem | grep -o '[0-9a-f]\{8\}-[0-9a-f]\{4\}-[0-9a-f]\{4\}-[0-9a-f]\{4\}-[0-9a-f]\{12\}')
-echo "Référence: $REFERENCE"
-
-echo -e "\nAttente du traitement en arrière-plan..."
-sleep 12
-
-echo "Contrôle du statut de traitement:"
-curl -s http://localhost/api/fulfillment/?order_id=$REFERENCE
-
-echo -e "\n→ Test de résistance au rate limiting..."
-echo "Envoi de 25 requêtes en rafale:"
-for iteration in {1..25}; do
-    http_status=$(curl -s -w "%{http_code}" -o /dev/null http://localhost/api/utility/time)
-    echo "Requête $iteration: HTTP $http_status"
-    sleep 0.08
-done
-
-echo -e "\n→ Validation de l'interface de monitoring RabbitMQ..."
-echo "Interface disponible sur http://54.36.181.87:15672 (guest/guest)"
-
-echo -e "\n→ Test de charge distribuée..."
-echo "Lancement de tests parallèles:"
-for worker in {1..5}; do
-    (
-        for req in {1..10}; do
-            curl -s http://localhost/api/catalog/latest > /dev/null
-            sleep 0.1
-        done
-        echo "Worker $worker terminé"
-    ) &
-done
-wait
-
-echo -e "\n=== Validation complète terminée ==="
+# Publication automatique sur Docker Hub
+docker login
+docker push $username/woody_misc:$version
+docker push $username/woody_product:$version
+# ... (toutes les images)
 ```
 
-### 5.2. Métriques et observabilité
-
-Le système intègre plusieurs points de monitoring:
-
-- Santé des services via healthchecks
-- Métriques de performance des queues RabbitMQ
-- Logs centralisés pour le debugging
-- Monitoring de la charge réseau
-
-## Section 6. Outils d'automatisation
-
-### 6.1. Pipeline de déploiement
+### 5.2. Script de déploiement automatisé (`deploy-swarm.sh`)
 
 ```bash
-# Script de construction des images
-./image_builder.sh
+#!/bin/bash
+set -e
 
-# Script de déploiement orchestré
-./deploy_distributed.sh
+echo "=== Déploiement sur Docker Swarm ==="
 
-# Suite de validation automatisée
-./validate_platform.sh
+# 1. Construction et publication des images
+./build_push.sh
+
+# 2. Déploiement de la stack sur le cluster M1-4
+docker stack deploy -c stack.yml woodytoys
+
+# 3. Vérification du déploiement
+docker stack services woodytoys
+sleep 60
+docker stack ps woodytoys
+
+echo "Pour accéder à l'application: http://swarm.m1-4.ephec-ti.be"
+echo "Interface RabbitMQ: http://54.36.181.86:15672 (guest/guest)"
 ```
 
-### 6.2. Scripts utilitaires
+## Section 6. Points d'accès et monitoring
+
+### 6.1. URLs d'accès du groupe M1-4
+
+- **Application principale**: `http://swarm.m1-4.ephec-ti.be`
+- **Interface RabbitMQ**: `http://54.36.181.86:15672` (guest/guest)
+- **VPS principal**: `54.36.181.86`
+
+### 6.2. Healthchecks et monitoring
+
+Chaque service intègre des vérifications de santé:
+
+```yaml
+# Healthchecks pour les services applicatifs
+healthcheck:
+  test: ["CMD", "curl", "-f", "http://localhost:5000/api/ping"]
+  interval: 30s
+  timeout: 5s
+  retries: 3
+  start_period: 10s
+
+# Healthchecks pour l'infrastructure
+rabbitmq:
+  healthcheck:
+    test: ["CMD", "rabbitmqctl", "status"]
+
+redis:
+  healthcheck:
+    test: ["CMD", "redis-cli", "ping"]
+```
+
+## Section 7. Configuration réseau et volumes
+
+### 7.1. Réseau overlay
+
+```yaml
+networks:
+  default:
+    driver: overlay  # Réseau distribué entre les nœuds du cluster
+```
+
+### 7.2. Persistance des données
+
+```yaml
+volumes:
+  db-data:         # Données MySQL persistantes
+  rabbitmq-data:   # Messages RabbitMQ persistants
+  redis-data:      # Cache Redis (non utilisé actuellement)
+```
+
+## Section 8. Architecture de cache avec Redis
+
+### 8.1. Intégration Redis dans les services
+
+Les services `misc-service` et `product-service` utilisent Redis comme cache distribué:
+
+```yaml
+# Configuration Redis dans les services
+environment:
+  - REDIS_HOST=redis
+```
+
+Cette configuration permet:
+- Cache partagé entre réplicas
+- Amélioration des performances de lecture
+- Réduction de la charge sur MySQL
+
+## Section 9. Spécificités du groupe M1-4
+
+### 9.1. Nomenclature des services
+
+- **Namespace Docker Hub**: `osirus705`
+- **Stack name**: `woodytoys`
+- **Domain**: `swarm.m1-4.ephec-ti.be`
+- **VPS**: `54.36.181.86`
+
+### 9.2. Structure de projet
 
 ```bash
-# Monitoring en temps réel des services
-./monitor_services.sh
-
-# Scaling dynamique basé sur la charge
-./auto_scale.sh
-
-# Sauvegarde et restauration des données
-./backup_platform.sh
+high-throughput/
+├── services/           # Code source des microservices
+├── stack.yml          # Configuration de production
+├── build_push.sh      # Automatisation de build
+├── deploy-swarm.sh    # Automatisation de déploiement
+├── stack_redis.yml    # Variante avec Redis
+└── test-services.sh   # Script de tests (si disponible)
 ```
 
-## Section 7. Patterns d'architecture avancés
-
-### 7.1. Circuit Breaker Pattern
-
-Implémentation de la protection contre les cascades de pannes:
-
-```python
-# Exemple d'implémentation circuit breaker
-class ServiceCircuitBreaker:
-    def __init__(self, failure_threshold=5, timeout=60):
-        self.failure_threshold = failure_threshold
-        self.timeout = timeout
-        self.failure_count = 0
-        self.last_failure_time = None
-        self.state = 'CLOSED'  # CLOSED, OPEN, HALF_OPEN
-    
-    def call_service(self, service_function, *args, **kwargs):
-        if self.state == 'OPEN':
-            if time.time() - self.last_failure_time > self.timeout:
-                self.state = 'HALF_OPEN'
-            else:
-                raise ServiceUnavailableError("Service temporarily unavailable")
-        
-        try:
-            result = service_function(*args, **kwargs)
-            if self.state == 'HALF_OPEN':
-                self.state = 'CLOSED'
-                self.failure_count = 0
-            return result
-        except Exception as e:
-            self.failure_count += 1
-            self.last_failure_time = time.time()
-            if self.failure_count >= self.failure_threshold:
-                self.state = 'OPEN'
-            raise e
-```
-
-### 7.2. Event Sourcing
-
-Pattern de traçabilité complète des événements métier:
-
-```python
-# Exemple d'event store
-class OrderEventStore:
-    def __init__(self):
-        self.events = []
-    
-    def append_event(self, event_type, aggregate_id, event_data):
-        event = {
-            'event_id': str(uuid.uuid4()),
-            'event_type': event_type,
-            'aggregate_id': aggregate_id,
-            'timestamp': datetime.utcnow(),
-            'data': event_data
-        }
-        self.events.append(event)
-        return event['event_id']
-    
-    def get_events(self, aggregate_id):
-        return [e for e in self.events if e['aggregate_id'] == aggregate_id]
-```
-
-Cette architecture offre une traçabilité complète et une capacité de reconstruction d'état à tout moment.
+Cette architecture offre une solution microservices complète avec haute disponibilité, mise à l'échelle automatique et monitoring intégré pour le projet WoodyToys du groupe M1-4.
