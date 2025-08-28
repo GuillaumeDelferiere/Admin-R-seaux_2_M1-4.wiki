@@ -4,7 +4,7 @@
 
 ```bash
 # Création du répertoire de travail
-mkdir -p ~/tp-high-throughput && cd ~/tp-high-throughput
+mkdir -p ~/high-throughput && cd ~/high-throughput
 
 # Clonage du repository GitHub
 git clone https://github.com/xavier-dubruille/woodytoys .
@@ -32,7 +32,7 @@ docker compose down
 ### 2.1 Script de construction et publication des images
 
 ```bash
-cd ~/tp-high-throughput
+cd ~/high-throughput
 
 # Création du script de build automatisé
 cat > publish_images.sh << 'EOF'
@@ -40,7 +40,7 @@ cat > publish_images.sh << 'EOF'
 
 set -e
 
-registry_user="simonschool"
+registry_user="osirus705"
 tag_version="1.0"
 
 docker build -t $registry_user/woody_api:$tag_version services/api
@@ -65,21 +65,21 @@ docker push $registry_user/woody_front:$tag_version
 docker push $registry_user/woody_front:latest
 EOF
 
-chmod +x publish_images.sh
+chmod +x build_push.sh
 
 # Exécution du script de publication
-./publish_images.sh
+./build_push.sh
 ```
 
 ### 2.2 Fichier de configuration Docker Stack
 
 ```bash
-cat > docker-stack.yml << 'EOF'
+cat > stack.yml << 'EOF'
 version: "3.9"
 
 services:
   database:
-    image: simonschool/woody_database:latest
+    image: osirus705/woody_database:latest
     environment:
       - MYSQL_DATABASE=woody
       - MYSQL_ROOT_PASSWORD=pass
@@ -94,7 +94,7 @@ services:
         condition: on-failure
 
   backend-api:
-    image: simonschool/woody_api:latest
+    image: osirus705/woody_api:latest
     healthcheck:
       test: ["CMD", "curl", "-f", "http://localhost:5000/api/ping"]
       interval: 30s
@@ -113,7 +113,7 @@ services:
           - node.role == worker
 
   frontend:
-    image: simonschool/woody_front:latest
+    image: osirus705/woody_front:latest
     deploy:
       replicas: 2
       update_config:
@@ -123,7 +123,7 @@ services:
         condition: on-failure
 
   proxy:
-    image: simonschool/woody_rp:latest
+    image: osirus705/woody_rp:latest
     ports:
       - "80:8080"
     deploy:
@@ -149,8 +149,8 @@ EOF
 
 ```bash
 # Déploiement sur le nœud manager
-cd ~/tp-high-throughput
-docker stack deploy -c docker-stack.yml woodytoys-app
+cd ~/high-throughput
+docker stack deploy -c stack.yml woodytoys-app
 
 # Vérification du statut des services
 docker stack services woodytoys-app
@@ -164,12 +164,12 @@ sleep 60
 
 ```bash
 # Mesure des temps de réponse standard
-time wget -O - http://swarm.m1-3.ephec-ti.be > /dev/null
-time curl http://swarm.m1-3.ephec-ti.be/api/misc/heavy?name=benchmark
-time curl http://swarm.m1-3.ephec-ti.be/api/products/last
+time wget -O - http://swarm.m1-4.ephec-ti.be > /dev/null
+time curl http://swarm.m1-4.ephec-ti.be/api/misc/heavy?name=benchmark
+time curl http://swarm.m1-4.ephec-ti.be/api/products/last
 
 # Test de téléchargement récursif
-time wget -r -np -nH --cut-dirs=1 http://swarm.m1-3.ephec-ti.be
+time wget -r -np -nH --cut-dirs=1 http://swarm.m1-4.ephec-ti.be
 ```
 
 ## 4. Optimisation par scaling horizontal
@@ -188,13 +188,13 @@ docker service ls
 
 ```bash
 # Nouvelles mesures de performance
-time wget -O - http://swarm.m1-3.ephec-ti.be > /dev/null
-time curl http://swarm.m1-3.ephec-ti.be/api/misc/heavy?name=benchmark
-time curl http://swarm.m1-3.ephec-ti.be/api/products/last
+time wget -O - http://swarm.m1-4.ephec-ti.be > /dev/null
+time curl http://swarm.m1-4.ephec-ti.be/api/misc/heavy?name=benchmark
+time curl http://swarm.m1-4.ephec-ti.be/api/products/last
 
 # Test de charge parallèle
 for i in {1..5}; do
-  curl -s http://swarm.m1-3.ephec-ti.be/api/misc/heavy?name=test$i &
+  curl -s http://swarm.m1-4.ephec-ti.be/api/misc/heavy?name=test$i &
 done
 wait
 ```
@@ -205,10 +205,10 @@ wait
 
 ```bash
 # Création du dossier pour l'API avec cache
-mkdir -p ~/tp-high-throughput/api-with-cache && cd ~/tp-high-throughput/api-with-cache
+mkdir -p ~/high-throughput/api-with-cache && cd ~/high-throughput/api-with-cache
 
 # Copie des sources originales
-cp -r ~/tp-high-throughput/services/api/* .
+cp -r ~/high-throughput/services/api/* .
 
 # Module de gestion du cache Redis
 cat > cache_manager.py << 'EOF'
@@ -318,17 +318,17 @@ EOF
 
 ```bash
 # Build de l'image avec cache
-docker build -t simonschool/woody_api:with-redis .
-docker push simonschool/woody_api:with-redis
+docker build -t osirus705/woody_api:with-redis .
+docker push osirus705/woody_api:with-redis
 
 # Configuration stack avec Redis
-cd ~/tp-high-throughput
+cd ~/high-throughput
 cat > docker-stack-redis.yml << 'EOF'
 version: "3.9"
 
 services:
   database:
-    image: simonschool/woody_database:latest
+    image: osirus705/woody_database:latest
     environment:
       - MYSQL_DATABASE=woody
       - MYSQL_ROOT_PASSWORD=pass
@@ -350,7 +350,7 @@ services:
         condition: on-failure
 
   backend-api:
-    image: simonschool/woody_api:with-redis
+    image: osirus705/woody_api:with-redis
     healthcheck:
       test: ["CMD", "curl", "-f", "http://localhost:5000/api/ping"]
       interval: 30s
@@ -369,7 +369,7 @@ services:
           - node.role == worker
 
   frontend:
-    image: simonschool/woody_front:latest
+    image: osirus705/woody_front:latest
     deploy:
       replicas: 2
       update_config:
@@ -379,7 +379,7 @@ services:
         condition: on-failure
 
   proxy:
-    image: simonschool/woody_rp:latest
+    image: osirus705/woody_rp:latest
     ports:
       - "80:8080"
     deploy:
@@ -412,16 +412,16 @@ sleep 60
 
 ```bash
 # Test initial (cache miss)
-time curl http://swarm.m1-3.ephec-ti.be/api/misc/heavy?name=benchmark
+time curl http://swarm.m1-4.ephec-ti.be/api/misc/heavy?name=benchmark
 
 # Test suivant (cache hit)
-time curl http://swarm.m1-3.ephec-ti.be/api/misc/heavy?name=benchmark
+time curl http://swarm.m1-4.ephec-ti.be/api/misc/heavy?name=benchmark
 
 # Test API produit (cache miss)
-time curl http://swarm.m1-3.ephec-ti.be/api/products/last
+time curl http://swarm.m1-4.ephec-ti.be/api/products/last
 
 # Test API produit (cache hit)
-time curl http://swarm.m1-3.ephec-ti.be/api/products/last
+time curl http://swarm.m1-4.ephec-ti.be/api/products/last
 ```
 
 ## 6. Intégration CDN
@@ -431,9 +431,9 @@ time curl http://swarm.m1-3.ephec-ti.be/api/products/last
 1. Inscription sur [https://gcore.com/](https://gcore.com/)
 2. Navigation vers "CDN" > "Resources" dans le tableau de bord
 3. Configuration d'une nouvelle ressource :
-   - URL d'origine: <http://swarm.m1-3.ephec-ti.be>
+   - URL d'origine: <http://swarm.m1-4.ephec-ti.be>
    - Nom de la ressource: woodytoys-cdn-resource
-   - CNAME personnalisé: cdn.m1-3.ephec-ti.be
+   - CNAME personnalisé: cdn.m1-4.ephec-ti.be
 
 ### 6.2 Configuration DNS pour le CDN
 
@@ -442,7 +442,7 @@ time curl http://swarm.m1-3.ephec-ti.be/api/products/last
 cd ~/dns-public
 
 # Ajout du CNAME dans la zone DNS
-echo "cdn   IN   CNAME   XXXXX.cdn.gcore.com." >> zone/m1-3.zone
+echo "cdn   IN   CNAME   XXXXX.cdn.gcore.com." >> zone/m1-4.zone
 
 # Mise à jour du serial dans le SOA
 
@@ -450,23 +450,23 @@ echo "cdn   IN   CNAME   XXXXX.cdn.gcore.com." >> zone/m1-3.zone
 docker restart dns
 
 # Test de résolution DNS
-dig @localhost cdn.m1-3.ephec-ti.be
+dig @localhost cdn.m1-4.ephec-ti.be
 ```
 
 ### 6.3 Adaptation du frontend pour le CDN
 
 ```bash
-mkdir -p ~/tp-high-throughput/frontend-cdn && cd ~/tp-high-throughput/frontend-cdn
+mkdir -p ~/high-throughput/frontend-cdn && cd ~/high-throughput/frontend-cdn
 
 # Copie des fichiers frontend
-cp -r ~/tp-high-throughput/services/front/* .
+cp -r ~/high-throughput/services/front/* .
 
 # Modification de index.html pour utiliser le CDN
-# Remplacement de /5mo.jpg par https://cdn.m1-3.ephec-ti.be/5mo.jpg dans index.html
+# Remplacement de /5mo.jpg par https://cdn.m1-4.ephec-ti.be/5mo.jpg dans index.html
 
 # Construction et publication de l'image
-docker build -t simonschool/woody_front:cdn-enabled .
-docker push simonschool/woody_front:cdn-enabled
+docker build -t osirus705/woody_front:cdn-enabled .
+docker push osirus705/woody_front:cdn-enabled
 ```
 
 ### 6.4 Déploiement de la version optimisée CDN
@@ -478,7 +478,7 @@ version: "3.9"
 
 services:
   database:
-    image: simonschool/woody_database:latest
+    image: osirus705/woody_database:latest
     environment:
       - MYSQL_DATABASE=woody
       - MYSQL_ROOT_PASSWORD=pass
@@ -500,7 +500,7 @@ services:
         condition: on-failure
 
   backend-api:
-    image: simonschool/woody_api:with-redis
+    image: osirus705/woody_api:with-redis
     healthcheck:
       test: ["CMD", "curl", "-f", "http://localhost:5000/api/ping"]
       interval: 30s
@@ -519,7 +519,7 @@ services:
           - node.role == worker
 
   frontend:
-    image: simonschool/woody_front:cdn-enabled
+    image: osirus705/woody_front:cdn-enabled
     deploy:
       replicas: 2
       update_config:
@@ -529,7 +529,7 @@ services:
         condition: on-failure
 
   proxy:
-    image: simonschool/woody_rp:latest
+    image: osirus705/woody_rp:latest
     ports:
       - "80:8080"
     deploy:
@@ -559,10 +559,10 @@ sleep 60
 
 ```bash
 # Mesure du temps de chargement de page
-time wget -O - http://swarm.m1-3.ephec-ti.be > /dev/null
+time wget -O - http://swarm.m1-4.ephec-ti.be > /dev/null
 
 # Test de téléchargement récursif optimisé
-time wget -r -np -nH --cut-dirs=1 http://swarm.m1-3.ephec-ti.be
+time wget -r -np -nH --cut-dirs=1 http://swarm.m1-4.ephec-ti.be
 ```
 
 ## 7. Analyse des résultats
