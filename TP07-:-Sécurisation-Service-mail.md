@@ -82,7 +82,7 @@ Dans le cadre du projet, je souhaite configurer le PTR record pour mon serveur m
 Voici les informations nécessaires :
 
 - Identifiant DNS du VPS : 0356fc47
-- Adresse IP : 54.36.181.87
+- Adresse IP : 54.36.181.86
 - Nom souhaité pour le PTR : mail.m1-4.ephec-ti.be
 
 Merci de votre aide.
